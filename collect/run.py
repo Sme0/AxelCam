@@ -14,7 +14,7 @@ def main() -> None:
     settings = tomllib.loads((PROJECT / "settings.toml").read_text())
     # The names in settings.toml match the arguments, so a misspelt one is an error.
     camera = PiCamera(**settings["camera"])
-    collector = Collector(camera, Dataset(PROJECT / "data"), **settings["collect"])
+    collector = Collector(camera, Dataset(PROJECT / "training_data"), **settings["collect"])
     print("Collecting photos. Press Ctrl+C to stop.")
     try:
         collector.run()

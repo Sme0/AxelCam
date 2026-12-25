@@ -86,10 +86,10 @@ Everything runs on the Pi. No images go to a cloud service.
 - [ ] Mount the camera firmly. If it moves later, we may need more training images.
 - [ ] Position the lamp to avoid glare and dark corners, with cables out of chewing range.
 - [ ] Set and lock focus; compare day and night test shots.
-- [ ] Build image collection:
+- [x] Build image collection:
   - saves one photo every 5 seconds, set in `settings.toml`
   - stops saving before the card fills up, and says so on the page
-- [ ] Build a simple phone page with the live view and a **"He's down"** button.
+- [ ] Start the viewing website with the live view and a **"He's down"** button.
 - [ ] Start collection automatically with `systemd` once the camera is mounted.
 
 **The button matters most.** `DOWN` moments are rare and short because you pick him up. Pressing it, even just after picking him up, records the time, so the labelling page can go straight to the photos before it. Always pick him up as normal; never leave him down for a photo.
@@ -162,15 +162,17 @@ The page starts on home Wi-Fi only. Tailscale is the likely option for remote ac
 AxelCam/
   camera/        taking photos
   dataset/       saving and loading training images and labels
-  collect/       gather training images           runs on the Pi
-  label/         Sam labels the images           runs on the Mac
+  collect/       takes a photo every 5 seconds   runs on the Pi
+  label/         the labelling page              runs on the Mac
   train/         train and test, rerunnable      runs on the Mac
-  monitor/       the final system                runs on the Pi
-  data/          photos and labels               not in git
+  monitor/       works out if he's up or down    runs on the Pi
+  website/       the viewing website             runs on the Pi, opened on a phone
+  training_data/ photos, labels and fall times   not in git
   models/        trained models                  not in git
 ```
 
-- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera` and `dataset`, and never depend on each other.
+- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera`, `dataset` and `website`, and never depend on each other.
+- **There are two separate pages.** The labelling page is for marking photos. The viewing website is for checking on Axel: it starts with the live view and "He's down" button, and later adds his state, how long for, and history.
 - **Adding images later:** add images, label them, then rerun training and testing.
 
 The files inside each folder, libraries, storage format and settings are still to be decided, one at a time.
@@ -202,11 +204,12 @@ A `Photo` has `image` (black and white, as a NumPy array) and `taken_at` (date a
 ## Image and label storage (approved)
 
 ```
-data/
+training_data/
   images/
     2026-12-25_20-14-03-512.jpg     named by when it was taken (UTC)
   labels/
     2026-12-25_20-14-03-512.json    Sam's label for that image
+  falls/                            the times "He's down" was pressed
 ```
 
 A label file:
@@ -223,11 +226,11 @@ A label file:
 - `axel_box` and `ruby_box` are left, top, width and height in pixels, or `null` if that rabbit can't be seen.
 - An image without a label file hasn't been labelled yet.
 - Images and labels are kept apart, so copying new images from the Pi can never overwrite labels.
-- `data/` isn't in git, so labels need their own backup. To be decided with the labelling part.
+- `training_data/` isn't in git, so labels need their own backup. To be decided with the labelling part.
 
 ## Dataset design (approved)
 
-`Dataset` in `dataset/dataset.py` is the only code that reads or writes files in `data/` (the repository pattern).
+`Dataset` in `dataset/dataset.py` is the only code that reads or writes files in `training_data/` (the repository pattern).
 
 | Function | What it does |
 |---|---|
@@ -248,9 +251,10 @@ A label file:
 collect/
   collector.py    takes photos and saves one every 5 seconds     step 1
   run.py          reads the settings and starts everything       step 1
-  live_view.py    LiveView and FastPictures                      step 2
-  web_page.py     the phone page and "He's down" button          step 2
 settings.toml     timings, focus and storage limit               step 1
+website/
+  live_view.py    LiveView and FastPictures                      step 2
+  web_page.py     the page and "He's down" button                step 2
 ```
 
 - Only one program can use the camera at a time, so `Collector` takes every photo and passes each one to the live view.
@@ -279,7 +283,7 @@ settings.toml     timings, focus and storage limit               step 1
 
 **Code decisions, in order**
 
-1. Collection
+1. The viewing website: live view and "He's down" button
 2. Then labelling, training and the final system, each agreed before it is written
 
 **Setup questions**

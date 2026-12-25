@@ -223,7 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 # AxelCam: photos of home and trained models stay out of git
-/data/
+/training_data/
 /models/
 
 # PyCharm settings

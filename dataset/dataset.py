@@ -1,4 +1,4 @@
-"""The training images and their labels. Nothing else touches the files in data/."""
+"""The training images and their labels. Nothing else touches the files in training_data/."""
 
 import json
 import shutil
@@ -44,7 +44,7 @@ class Label:
 
 
 class Dataset:
-    def __init__(self, folder: Path | str = "data"):
+    def __init__(self, folder: Path | str = "training_data"):
         self._images = Path(folder) / "images"
         self._labels = Path(folder) / "labels"
         self._images.mkdir(parents=True, exist_ok=True)
