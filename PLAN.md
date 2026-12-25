@@ -19,7 +19,7 @@ AxelCam is an extra pair of eyes, not a replacement for checking on him.
 1. **Camera code is hidden behind a function.** The rest of the code asks for a photo and never deals with the input device.
 2. **Training images can be added freely at any time.**
 3. **Training is its own set of rerunnable code,** so it can be repeated as images are added.
-4. **The final system is separate code** that uses the same shared parts.
+4. **The final system is separate code** that uses the same camera code.
 
 **What it does**
 
@@ -157,7 +157,8 @@ The page starts on home Wi-Fi only. Tailscale is the likely option for remote ac
 
 ```
 AxelCam/
-  axelcam/       shared code: take a photo, save and load training images
+  camera/        taking photos
+  dataset/       saving and loading training images and labels
   collect/       gather training images           runs on the Pi
   label/         Sam labels the images           runs on the Mac
   train/         train and test, rerunnable      runs on the Mac
@@ -166,7 +167,7 @@ AxelCam/
   models/        trained models                  not in git
 ```
 
-- `collect`, `label`, `train` and `monitor` are the parts you run. They all use the shared code in `axelcam/` and never depend on each other.
+- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera` and `dataset`, and never depend on each other.
 - **Adding images later:** add images, label them, then rerun training and testing.
 
 The files inside each folder, libraries, storage format and settings are still to be decided, one at a time.
@@ -174,11 +175,10 @@ The files inside each folder, libraries, storage format and settings are still t
 ## Camera design (approved)
 
 ```
-axelcam/
-  camera/
-    base.py            Camera (abstract class) and Photo
-    pi_camera.py       PiCamera: the real camera on the Pi
-    folder_camera.py   FolderCamera: reads saved images from a folder
+camera/
+  base.py            Camera (abstract class) and Photo
+  pi_camera.py       PiCamera: the real camera on the Pi
+  folder_camera.py   FolderCamera: reads saved images from a folder
 ```
 
 Every camera has the same three functions:
