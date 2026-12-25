@@ -35,12 +35,12 @@ AxelCam is an extra pair of eyes, not a replacement for checking on him.
 
 | State | Meaning |
 |---|---|
-| `UPRIGHT` | Axel is visible and sitting, standing or moving normally |
+| `UP` | Axel is visible and sitting, standing or moving normally |
 | `DOWN` | Axel is lying down in any way, usually on his side |
-| `UNKNOWN` | Axel can't be seen, is blocked, or the model isn't confident |
+| `UNCLEAR` | Axel can't be seen, is blocked, or the model isn't confident |
 
 - Only Axel counts. Ruby lying down must never produce `DOWN`.
-- Axel can't leave the pen, so a long `UNKNOWN` is a problem in itself (he's hidden, being held, or the camera has moved). It is shown clearly and never treated as "he's fine".
+- Axel can't leave the pen, so a long `UNCLEAR` is a problem in itself (he's hidden, being held, or the camera has moved). It is shown clearly and never treated as "he's fine".
 
 ## What we're working with
 
@@ -103,14 +103,14 @@ You decide every posture label. The tool never suggests one.
 
 - [ ] Build a keyboard-driven labelling page:
   - drag a box around Axel, and Ruby if she's there
-  - `U` upright, `D` down, `X` can't tell or not visible, `S` skip, `Z` undo
+  - `U` up, `D` down, `X` unclear, `S` skip, `Z` undo
 - [ ] Skip near-identical frames so you aren't labelling the same picture repeatedly.
 - [ ] After the first 150 or so images, train a rough detector to draw the *boxes* for you. You correct them if needed and still choose the posture yourself.
 
 **First target (a starting guess, adjusted by results):**
 
-- 300+ `UPRIGHT` images across the pen, day and night
-- 300+ `DOWN` images from at least 20 separate falls, day and night
+- 300+ `up` images across the pen, day and night
+- 300+ `down` images from at least 20 separate falls, day and night
 - 100+ images with Ruby, including her lying down and close to Axel
 - 100+ empty, blocked or unclear images
 
@@ -138,16 +138,16 @@ A missed fall is worse than a false one, so thresholds lean towards `DOWN`.
 ## Phase 4: Run live, without alerts
 
 - [ ] Run the classifier on the Pi as a service that restarts itself after a crash.
-- [ ] Confirm `DOWN` after **45 seconds** (adjustable, never below 30). Brief `UNKNOWN` frames don't reset the timer; clear `UPRIGHT` frames do.
+- [ ] Confirm `DOWN` after **45 seconds** (adjustable, never below 30). Brief `UNCLEAR` frames don't reset the timer; clear `UP` frames do.
 - [ ] Add current state, time in that state, and history with snapshots to the web page.
 - [ ] Add a "that's wrong" button that sends the frame back for labelling.
-- [ ] Show a clear fault if frames stop arriving, so a frozen picture never looks like "upright".
+- [ ] Show a clear fault if frames stop arriving, so a frozen picture never looks like "up".
 
 **Done when:** it meets the targets for a full week of normal life.
 
 ## Phase 5: Alerts (to discuss)
 
-To decide: phone notification, sound or lights; who gets them; how often they repeat; and whether you can acknowledge one. We also need alerts for a long `UNKNOWN`, and for the Pi itself going offline, which has to be detected by something other than the Pi.
+To decide: phone notification, sound or lights; who gets them; how often they repeat; and whether you can acknowledge one. We also need alerts for a long `UNCLEAR`, and for the Pi itself going offline, which has to be detected by something other than the Pi.
 
 ## Access away from home
 
@@ -196,13 +196,56 @@ A `Photo` has `image` (black and white, as a NumPy array) and `taken_at` (date a
 - `take_photo()` reports an error if the camera isn't started or stops responding. It never returns an old photo.
 - `FolderCamera` lets us test on the Mac. `PiCamera` is only tested on the Pi when Sam says so.
 
+## Image and label storage (approved)
+
+```
+data/
+  images/
+    2026-12-25_20-14-03-512.jpg     named by when it was taken (UTC)
+  labels/
+    2026-12-25_20-14-03-512.json    Sam's label for that image
+```
+
+A label file:
+
+```json
+{
+  "posture": "down",
+  "axel_box": [812, 540, 210, 160],
+  "ruby_box": null
+}
+```
+
+- `posture` is Axel's: `up`, `down` or `unclear`. Sam always chooses it. `unclear` includes Axel not being visible.
+- `axel_box` and `ruby_box` are left, top, width and height in pixels, or `null` if that rabbit can't be seen.
+- An image without a label file hasn't been labelled yet.
+- Images and labels are kept apart, so copying new images from the Pi can never overwrite labels.
+- `data/` isn't in git, so labels need their own backup. To be decided with the labelling part.
+
+## Dataset design (approved)
+
+`Dataset` in `dataset/dataset.py` is the only code that reads or writes files in `data/` (the repository pattern).
+
+| Function | What it does |
+|---|---|
+| `add_photo(photo)` | Saves a `Photo` from any camera and returns its name. Never overwrites |
+| `image_names()` | Every image, oldest first |
+| `unlabelled_names()` | Only the images without a label |
+| `load_image(name)` | The black and white picture |
+| `save_label(name, label)` | Saves a label, or replaces the old one |
+| `load_label(name)` | The label, or `None` if there isn't one |
+
+- A `Label` has `posture`, `axel_box` and `ruby_box`. A `Box` has `left`, `top`, `width` and `height`.
+- A misspelt posture is an error, and so is `up` or `down` without an `axel_box`.
+- It only stores and loads. When to save a photo belongs in `collect`; splitting into training and test sets belongs in `train`.
+
 ## Main risks
 
 | Risk | Response |
 |---|---|
 | Too few `DOWN` examples | "He's down" button and rolling buffer; keep collecting after launch |
 | Axel is dark and may blend into shadows at night | Check lamp position in Phase 1, before collecting data |
-| Ruby blocks or cuddles up to Axel | Label these cases on purpose; use `UNKNOWN` if unclear |
+| Ruby blocks or cuddles up to Axel | Label these cases on purpose; use `UNCLEAR` if unclear |
 | Camera gets knocked | Firm mount; compare the view with a reference image |
 | microSD fills or wears out | Storage limit, rolling buffer in memory, copies on the Mac |
 
@@ -210,8 +253,8 @@ A `Photo` has `image` (black and white, as a NumPy array) and `taken_at` (date a
 
 **Code decisions, in order**
 
-1. How training images and labels are stored
-2. Then collection, labelling, training and the final system, each agreed before it is written
+1. Collection
+2. Then, labelling, training and the final system, each agreed before it is written
 
 **Setup questions**
 
