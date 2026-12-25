@@ -1,6 +1,7 @@
 """The training images and their labels. Nothing else touches the files in data/."""
 
 import json
+import shutil
 from dataclasses import dataclass
 from datetime import UTC
 from io import BytesIO
@@ -96,6 +97,10 @@ class Dataset:
             axel_box=_box_from_list(values["axel_box"]),
             ruby_box=_box_from_list(values["ruby_box"]),
         )
+
+    def free_gb(self) -> float:
+        """How much space is left where the images are stored."""
+        return shutil.disk_usage(self._images).free / 1e9
 
     def _image_path(self, name: str) -> Path:
         return self._images / f"{name}.jpg"

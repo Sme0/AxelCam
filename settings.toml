@@ -1,0 +1,8 @@
+# Restart the program after changing anything here.
+
+[camera]
+lens_position = 0.5         # focus: 1 / distance in metres, so 0.5 is 2 metres away
+
+[collect]
+seconds_between_photos = 5
+min_free_gb = 5             # stop saving when the card has less than this left
