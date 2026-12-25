@@ -153,19 +153,48 @@ To decide: phone notification, sound or lights; who gets them; how often they re
 
 The page starts on home Wi-Fi only. Tailscale is the likely option for remote access: a private connection between your devices and the Pi, with little setup. We won't open a router port, because that would expose the camera to the internet.
 
-## Code structure (proposal)
+## Folder structure (approved)
 
 ```
-shared code       take a photo, store and load training images
-  |- collect      gather training images            runs on the Pi
-  |- label        Sam labels the images             runs on the Mac
-  |- train        train and test, rerunnable        runs on the Mac
-  |- final system watch Axel and report his state   runs on the Pi
+AxelCam/
+  axelcam/       shared code: take a photo, save and load training images
+  collect/       gather training images           runs on the Pi
+  label/         Sam labels the images           runs on the Mac
+  train/         train and test, rerunnable      runs on the Mac
+  monitor/       the final system                runs on the Pi
+  data/          photos and labels               not in git
+  models/        trained models                  not in git
 ```
 
-**Adding images later:** add images, label them, then rerun training and testing.
+- `collect`, `label`, `train` and `monitor` are the parts you run. They all use the shared code in `axelcam/` and never depend on each other.
+- **Adding images later:** add images, label them, then rerun training and testing.
 
-File names, libraries, storage format and settings are all still to be decided, one at a time.
+The files inside each folder, libraries, storage format and settings are still to be decided, one at a time.
+
+## Camera design (approved)
+
+```
+axelcam/
+  camera/
+    base.py            Camera (abstract class) and Photo
+    pi_camera.py       PiCamera: the real camera on the Pi
+    folder_camera.py   FolderCamera: reads saved images from a folder
+```
+
+Every camera has the same three functions:
+
+| Function | What it does |
+|---|---|
+| `start()` | Turns the camera on and gets it ready, including locking the focus on the Pi |
+| `take_photo()` | Returns a `Photo` |
+| `stop()` | Turns the camera off |
+
+A `Photo` has `image` (black and white, as a NumPy array) and `taken_at` (date and time).
+
+- `collect` and `monitor` are given a `Camera` and don't know which kind it is.
+- The Pi-only library is used only in `pi_camera.py`, so the Mac never needs it.
+- `take_photo()` reports an error if the camera isn't started or stops responding. It never returns an old photo.
+- `FolderCamera` lets us test on the Mac. `PiCamera` is only tested on the Pi when Sam says so.
 
 ## Main risks
 
@@ -181,10 +210,8 @@ File names, libraries, storage format and settings are all still to be decided, 
 
 **Code decisions, in order**
 
-1. Folder structure
-2. What the take-a-photo function accepts and returns
-3. How training images and labels are stored
-4. Then collection, labelling, training and the final system, each agreed before it is written
+1. How training images and labels are stored
+2. Then collection, labelling, training and the final system, each agreed before it is written
 
 **Setup questions**
 
