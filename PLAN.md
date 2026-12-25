@@ -1,0 +1,193 @@
+# AxelCam plan
+
+Watch Axel's pen and work out whether he is sitting up or needs picking up.
+
+**First goal:** a position classifier we trust. Alerts are designed after that.
+
+AxelCam is an extra pair of eyes, not a replacement for checking on him.
+
+## Sam's decisions
+
+**How we work**
+
+1. **Sam approves every code decision before it is written.** Agreeing to a plan or structure is not permission to start coding.
+2. **All coding happens on the Mac.** Code gets to the Pi through the private GitHub repo (`Sme0/AxelCam`): push from the Mac, pull on the Pi.
+3. **Nothing is copied to, run on or changed on the Pi unless Sam says so.**
+
+**How the code is structured**
+
+1. **Camera code is hidden behind a function.** The rest of the code asks for a photo and never deals with the input device.
+2. **Training images can be added freely at any time.**
+3. **Training is its own set of rerunnable code,** so it can be repeated as images are added.
+4. **The final system is separate code** that uses the same shared parts.
+
+**What it does**
+
+1. Images are always black and white.
+2. Any lying down counts as `DOWN`. 30 seconds is the absolute minimum before it is confirmed.
+3. Sam labels the postures, not AI, with a tool that makes it quick.
+4. The classifier comes first. Alerts are discussed afterwards.
+5. A web page on home Wi-Fi, with access from anywhere if it isn't too complex.
+
+**Everything else in this plan is a proposal** until Sam approves it. No code has been approved yet.
+
+## States
+
+| State | Meaning |
+|---|---|
+| `UPRIGHT` | Axel is visible and sitting, standing or moving normally |
+| `DOWN` | Axel is lying down in any way, usually on his side |
+| `UNKNOWN` | Axel can't be seen, is blocked, or the model isn't confident |
+
+- Only Axel counts. Ruby lying down must never produce `DOWN`.
+- Axel can't leave the pen, so a long `UNKNOWN` is a problem in itself (he's hidden, being held, or the camera has moved). It is shown clearly and never treated as "he's fine".
+
+## What we're working with
+
+**Pen:** about 2 x 3 m, camera fixed to the side about 2 m up, whole pen in view.
+
+**Rabbits:** Axel is a small, dark grey dwarf and always in the pen. Ruby is larger, white, and comes and goes.
+
+**Pi (`ssh pi5`, checked 2026-12-25):**
+
+- Pi 5, 8 GB RAM, 64-bit Debian 13 (trixie), Python 3.13
+- 49 GB free on the microSD card
+- Camera Module 3 NoIR, standard lens (`imx708_noir`), detected; `picamera2` installed
+- SSH key login works; 42 °C with no throttling
+
+**IR lamp:** 850 nm, powered separately and not controlled by the Pi.
+
+**Training machine:** the Mac (M3 Pro, 18 GB).
+
+## How it works
+
+```
+camera -> greyscale frame -> find Axel -> crop -> upright or down? -> smooth over time -> state
+```
+
+1. **Capture** a 2304 x 1296 greyscale frame about once a second.
+2. **Find the rabbits** with a small object detector that knows `axel` and `ruby`.
+3. **Classify the crop** of Axel as upright or down, with a small image classifier.
+4. **Smooth** over several frames so one odd frame can't change the state.
+
+**Why two steps?** Axel is small in a wide view. Shrinking the whole frame to a normal classifier size would leave him only a few pixels tall. Finding him first lets us judge his posture from a sharp crop, and keeps Ruby out of the decision.
+
+Everything runs on the Pi. No images go to a cloud service.
+
+### Image consistency
+
+- Always greyscale, day and night.
+- Focus locked once the camera is mounted, checked in both daylight and IR light.
+- Auto-exposure stays on, with a limit on exposure time to reduce blur.
+- Greyscale doesn't remove shadows or brightness changes, so training needs both day and night images.
+
+## Phase 1: Mount and capture
+
+- [ ] Mount the camera firmly. If it moves later, we may need more training images.
+- [ ] Position the lamp to avoid glare and dark corners, with cables out of chewing range.
+- [ ] Set and lock focus; compare day and night test shots.
+- [ ] Build image collection:
+  - saves one frame every 30 seconds
+  - keeps the last 10 minutes at one frame every 2 seconds in a rolling buffer
+  - stops saving before the card fills up
+- [ ] Build a simple phone page with the live view and a **"He's down"** button.
+- [ ] Start collection automatically with `systemd` once the camera is mounted.
+
+**The button matters most.** `DOWN` moments are rare and short because you pick him up. Pressing it, even just after picking him up, saves the last 10 minutes. Always pick him up as normal; never leave him down for a photo.
+
+**Done when:** it runs for 24 hours unattended with clear day and night images.
+
+## Phase 2: Label
+
+You decide every posture label. The tool never suggests one.
+
+- [ ] Build a keyboard-driven labelling page:
+  - drag a box around Axel, and Ruby if she's there
+  - `U` upright, `D` down, `X` can't tell or not visible, `S` skip, `Z` undo
+- [ ] Skip near-identical frames so you aren't labelling the same picture repeatedly.
+- [ ] After the first 150 or so images, train a rough detector to draw the *boxes* for you. You correct them if needed and still choose the posture yourself.
+
+**First target (a starting guess, adjusted by results):**
+
+- 300+ `UPRIGHT` images across the pen, day and night
+- 300+ `DOWN` images from at least 20 separate falls, day and night
+- 100+ images with Ruby, including her lying down and close to Axel
+- 100+ empty, blocked or unclear images
+
+Separate falls matter more than the image count: 300 frames of one fall teach the model very little.
+
+## Phase 3: Train and test
+
+- [ ] Train the detector and posture classifier on the Mac.
+- [ ] Hold back whole falls and whole days for testing. Randomly splitting frames would put near-identical images in both sets and make the results look better than they are.
+- [ ] Review every mistake by eye, then collect more of whatever it gets wrong.
+- [ ] Export to a Pi-friendly format (ONNX first) and measure real speed and temperature.
+
+**Targets on held-back data:**
+
+| Measure | Target |
+|---|---|
+| Falls detected | All of them, across at least 10 held-back falls |
+| Time to confirm `DOWN` | Within 60 seconds of him going down |
+| False `DOWN` | No more than 1 a day |
+| Ruby mistaken for Axel being down | None |
+| Speed on the Pi | At least 1 frame a second |
+
+A missed fall is worse than a false one, so thresholds lean towards `DOWN`.
+
+## Phase 4: Run live, without alerts
+
+- [ ] Run the classifier on the Pi as a service that restarts itself after a crash.
+- [ ] Confirm `DOWN` after **45 seconds** (adjustable, never below 30). Brief `UNKNOWN` frames don't reset the timer; clear `UPRIGHT` frames do.
+- [ ] Add current state, time in that state, and history with snapshots to the web page.
+- [ ] Add a "that's wrong" button that sends the frame back for labelling.
+- [ ] Show a clear fault if frames stop arriving, so a frozen picture never looks like "upright".
+
+**Done when:** it meets the targets for a full week of normal life.
+
+## Phase 5: Alerts (to discuss)
+
+To decide: phone notification, sound or lights; who gets them; how often they repeat; and whether you can acknowledge one. We also need alerts for a long `UNKNOWN`, and for the Pi itself going offline, which has to be detected by something other than the Pi.
+
+## Access away from home
+
+The page starts on home Wi-Fi only. Tailscale is the likely option for remote access: a private connection between your devices and the Pi, with little setup. We won't open a router port, because that would expose the camera to the internet.
+
+## Code structure (proposal)
+
+```
+shared code       take a photo, store and load training images
+  |- collect      gather training images            runs on the Pi
+  |- label        Sam labels the images             runs on the Mac
+  |- train        train and test, rerunnable        runs on the Mac
+  |- final system watch Axel and report his state   runs on the Pi
+```
+
+**Adding images later:** add images, label them, then rerun training and testing.
+
+File names, libraries, storage format and settings are all still to be decided, one at a time.
+
+## Main risks
+
+| Risk | Response |
+|---|---|
+| Too few `DOWN` examples | "He's down" button and rolling buffer; keep collecting after launch |
+| Axel is dark and may blend into shadows at night | Check lamp position in Phase 1, before collecting data |
+| Ruby blocks or cuddles up to Axel | Label these cases on purpose; use `UNKNOWN` if unclear |
+| Camera gets knocked | Firm mount; compare the view with a reference image |
+| microSD fills or wears out | Storage limit, rolling buffer in memory, copies on the Mac |
+
+## Still to confirm
+
+**Code decisions, in order**
+
+1. Folder structure
+2. What the take-a-photo function accepts and returns
+3. How training images and labels are stored
+4. Then collection, labelling, training and the final system, each agreed before it is written
+
+**Setup questions**
+
+1. Does the IR lamp stay on, or switch on by itself in the dark?
+2. Is there Wi-Fi and a power socket where the Pi will be mounted?
+3. Is 45 seconds a good starting point for confirming `DOWN`?
