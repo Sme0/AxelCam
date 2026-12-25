@@ -27,7 +27,9 @@ AxelCam is an extra pair of eyes, not a replacement for checking on him.
 2. Any lying down counts as `DOWN`. 30 seconds is the absolute minimum before it is confirmed.
 3. Sam labels the postures, not AI, with a tool that makes it quick.
 4. The classifier comes first. Alerts are discussed afterwards.
-5. A web page on home Wi-Fi, with access from anywhere if it isn't too complex.
+5. A viewing website on home Wi-Fi, with access from anywhere if it isn't too complex. It is built after the model is trained.
+6. Photos are labelled on a page that shows them in batches. Sam clicks the ones where Axel is down. Batches are small enough that each photo is big enough to see him.
+7. Collecting photos needs nothing from Sam while it runs: no watching, and no button to press when Axel falls.
 
 **Everything else in this plan is a proposal** until Sam approves it. No code has been approved yet.
 
@@ -88,13 +90,10 @@ Everything runs on the Pi. No images go to a cloud service.
 - [ ] Set and lock focus; compare day and night test shots.
 - [x] Build image collection:
   - saves one photo every 5 seconds, set in `settings.toml`
-  - stops saving before the card fills up, and says so on the page
-- [ ] Start the viewing website with the live view and a **"He's down"** button.
+  - stops saving before the card fills up
 - [ ] Start collection automatically with `systemd` once the camera is mounted.
 
-**The button matters most.** `DOWN` moments are rare and short because you pick him up. Pressing it, even just after picking him up, records the time, so the labelling page can go straight to the photos before it. Always pick him up as normal; never leave him down for a photo.
-
-**Live view:** fast pictures, a few a second, made with `take_photo()`. It must be easy to switch to smooth video later without changing how photos are saved.
+Always pick him up as normal; never leave him down for a photo.
 
 **Storage:** about 17,000 photos a day, an estimated 3 to 7 GB. The Pi would fill up in 1 to 2 weeks, so photos need copying to the Mac and clearing off regularly.
 
@@ -104,11 +103,12 @@ Everything runs on the Pi. No images go to a cloud service.
 
 You decide every posture label. The tool never suggests one.
 
-- [ ] Build a keyboard-driven labelling page:
-  - drag a box around Axel, and Ruby if she's there
-  - `U` up, `D` down, `X` unclear, `S` skip, `Z` undo
+- [x] Build the labelling page:
+  - shows photos in small batches, big enough to see Axel in each one
+  - boxes and up, down or unclear are all done on the same page
+  - the controls are always shown on the page
+- [ ] Build a way to copy photos and labels to the Mac, for training and as a backup.
 - [ ] Skip near-identical frames so you aren't labelling the same picture repeatedly.
-- [ ] After the first 150 or so images, train a rough detector to draw the *boxes* for you. You correct them if needed and still choose the posture yourself.
 
 **First target (a starting guess, adjusted by results):**
 
@@ -142,7 +142,7 @@ A missed fall is worse than a false one, so thresholds lean towards `DOWN`.
 
 - [ ] Run the classifier on the Pi as a service that restarts itself after a crash.
 - [ ] Confirm `DOWN` after **45 seconds** (adjustable, never below 30). Brief `UNCLEAR` frames don't reset the timer; clear `UP` frames do.
-- [ ] Add current state, time in that state, and history with snapshots to the web page.
+- [ ] Build the viewing website: live view, current state, time in that state, and history with snapshots.
 - [ ] Add a "that's wrong" button that sends the frame back for labelling.
 - [ ] Show a clear fault if frames stop arriving, so a frozen picture never looks like "up".
 
@@ -163,16 +163,16 @@ AxelCam/
   camera/        taking photos
   dataset/       saving and loading training images and labels
   collect/       takes a photo every 5 seconds   runs on the Pi
-  label/         the labelling page              runs on the Mac
+  label/         the labelling page              runs on the Pi, opened on the Mac
   train/         train and test, rerunnable      runs on the Mac
   monitor/       works out if he's up or down    runs on the Pi
-  website/       the viewing website             runs on the Pi, opened on a phone
+  website/       the viewing website, later      runs on the Pi, opened on a phone
   training_data/ photos, labels and fall times   not in git
   models/        trained models                  not in git
 ```
 
-- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera`, `dataset` and `website`, and never depend on each other.
-- **There are two separate pages.** The labelling page is for marking photos. The viewing website is for checking on Axel: it starts with the live view and "He's down" button, and later adds his state, how long for, and history.
+- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera` and `dataset`, and never depend on each other.
+- **There are two separate pages.** The labelling page is for marking photos and comes next. The viewing website is for checking on Axel, and is built once the model is trained.
 - **Adding images later:** add images, label them, then rerun training and testing.
 
 The files inside each folder, libraries, storage format and settings are still to be decided, one at a time.
@@ -209,7 +209,6 @@ training_data/
     2026-12-25_20-14-03-512.jpg     named by when it was taken (UTC)
   labels/
     2026-12-25_20-14-03-512.json    Sam's label for that image
-  falls/                            the times "He's down" was pressed
 ```
 
 A label file:
@@ -225,8 +224,8 @@ A label file:
 - `posture` is Axel's: `up`, `down` or `unclear`. Sam always chooses it. `unclear` includes Axel not being visible.
 - `axel_box` and `ruby_box` are left, top, width and height in pixels, or `null` if that rabbit can't be seen.
 - An image without a label file hasn't been labelled yet.
-- Images and labels are kept apart, so copying new images from the Pi can never overwrite labels.
-- `training_data/` isn't in git, so labels need their own backup. To be decided with the labelling part.
+- Images and labels are kept apart, so saving or copying images can never overwrite labels.
+- `training_data/` isn't in git, and labels are made on the Pi's SD card, so they need copying to the Mac regularly.
 
 ## Dataset design (approved)
 
@@ -240,6 +239,9 @@ A label file:
 | `load_image(name)` | The black and white picture |
 | `save_label(name, label)` | Saves a label, or replaces the old one |
 | `load_label(name)` | The label, or `None` if there isn't one |
+| `delete_label(name)` | Makes an image unlabelled again |
+| `taken_at(name)` | When the photo was taken |
+| `free_gb()` | How much space is left |
 
 - A `Label` has `posture`, `axel_box` and `ruby_box`. A `Box` has `left`, `top`, `width` and `height`.
 - A misspelt posture is an error, and so is `up` or `down` without an `axel_box`.
@@ -249,19 +251,37 @@ A label file:
 
 ```
 collect/
-  collector.py    takes photos and saves one every 5 seconds     step 1
-  run.py          reads the settings and starts everything       step 1
-settings.toml     timings, focus and storage limit               step 1
-website/
-  live_view.py    LiveView and FastPictures                      step 2
-  web_page.py     the page and "He's down" button                step 2
+  collector.py    takes photos and saves one every 5 seconds
+  run.py          reads the settings and starts everything
+settings.toml     timings, focus and storage limit
 ```
 
-- Only one program can use the camera at a time, so `Collector` takes every photo and passes each one to the live view.
+- Only one program can use the camera at a time, so `Collector` takes every photo while collecting.
 - If the camera fails, collection stops with an error instead of carrying on without saving.
 - Started on the Pi with `python3 -m collect.run`, from the project folder.
 
-**Live view:** `LiveView` is an abstract class, so it can be switched by changing the one line that chooses which to use. `FastPictures` comes first; `SmoothVideo` could be added later, and would need a video function in `PiCamera`.
+## Labelling page design (approved)
+
+Runs on the Pi with `python3 -m label.run`, even while photos are being collected. Opened on the Mac at `http://pi5.local:8001`. Home Wi-Fi only, with no password for now. It shows 6 photos at a time, one per minute. Both numbers are in `settings.toml`.
+
+| Control | What it does |
+|---|---|
+| Drag | Draws Axel's box and marks him `up` (green) |
+| Click | Marks him `down` (red). Click again to change it back |
+| `X` | Marks the photo `unclear`. No box needed |
+| Shift and drag | Draws Ruby's box (blue) |
+| `C` | Copies the boxes, but not up or down, from the photo before |
+| Hold Space | Shows the photo bigger |
+| Backspace | Clears the photo |
+| Show more around here | Shows every photo near that one, for labelling a fall |
+
+- Photos left alone stay unlabelled. They are never saved as `up`.
+- A photo marked `up` or `down` without Axel's box is highlighted, and nothing is saved until it is fixed.
+- Whether a model should help draw boxes is for Sam to decide later.
+
+## Live view design (approved, built later with the viewing website)
+
+It starts with fast pictures, a few a second, made with `take_photo()`. `LiveView` is an abstract class, so it can be switched by changing the one line that chooses which to use. `FastPictures` comes first; `SmoothVideo` could be added later, and would need a video function in `PiCamera`.
 
 | Function | What it does |
 |---|---|
@@ -273,7 +293,7 @@ website/
 
 | Risk | Response |
 |---|---|
-| Too few `DOWN` examples | Photo every 5 seconds and the "He's down" button; keep collecting after launch |
+| Too few `DOWN` examples | A photo every 5 seconds, day and night; keep collecting after launch |
 | Axel is dark and may blend into shadows at night | Check lamp position in Phase 1, before collecting data |
 | Ruby blocks or cuddles up to Axel | Label these cases on purpose; use `UNCLEAR` if unclear |
 | Camera gets knocked | Firm mount; compare the view with a reference image |
@@ -283,8 +303,9 @@ website/
 
 **Code decisions, in order**
 
-1. The viewing website: live view and "He's down" button
-2. Then labelling, training and the final system, each agreed before it is written
+1. Copying photos and labels to the Mac
+2. Starting collection and the labelling page automatically when the Pi turns on
+3. Then training, the final system and the viewing website, each agreed before it is written
 
 **Setup questions**
 

@@ -6,3 +6,8 @@ lens_position = 0.5         # focus: 1 / distance in metres, so 0.5 is 2 metres 
 [collect]
 seconds_between_photos = 5
 min_free_gb = 5             # stop saving when the card has less than this left
+
+[label]
+photos_per_batch = 6
+minutes_between_photos = 1
+port = 8001                 # the number at the end of the page's address

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AxelCam labelling</title>
+<style>
+  :root { --up: #3ddc84; --down: #ff5a4f; --unclear: #ffc445; --ruby: #5ab4ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; gap: 8px; padding: 10px;
+         background: #17181a; color: #eee; font: 15px system-ui, sans-serif; }
+  #controls { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+  kbd { padding: 1px 6px; border: 1px solid #666; border-radius: 4px; background: #2a2c30;
+        font: 13px system-ui, sans-serif; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .unclear { color: var(--unclear); } .ruby { color: var(--ruby); }
+  #photos { flex: 1; min-height: 0; display: grid; gap: 8px; place-content: center;
+            grid-template-columns: repeat(var(--columns), auto); }
+  .photo { --colour: #555; width: min(calc((100vw - 60px) / var(--columns)),
+           calc((100vh - 170px) / var(--rows) * 16 / 9 - 60px)); }
+  .photo[data-posture=up] { --colour: var(--up); }
+  .photo[data-posture=down] { --colour: var(--down); }
+  .photo[data-posture=unclear] { --colour: var(--unclear); }
+  .picture { position: relative; overflow: hidden; outline: 3px solid var(--colour);
+             cursor: crosshair; user-select: none; touch-action: none; }
+  .picture img { display: block; width: 100%; min-height: 60px; pointer-events: none; }
+  .problem .picture { outline: 6px dashed #fff; }
+  .box { position: absolute; border: 2px solid var(--colour); pointer-events: none; }
+  .box.ruby { border-color: var(--ruby); }
+  .caption { display: flex; justify-content: space-between; align-items: center; padding-top: 5px; }
+  .caption b { color: var(--colour); }
+  button { padding: 8px 16px; border: 1px solid #666; border-radius: 6px; background: #2a2c30;
+           color: #eee; font: inherit; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  .caption button { padding: 2px 8px; font-size: 13px; }
+  #next { background: #eee; color: #17181a; font-weight: bold; }
+  footer { display: flex; gap: 10px; align-items: center; }
+  #message { flex: 1; }
+  #message.error { color: #ff9d94; font-weight: bold; }
+  #zoom { position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; background: #000d; }
+  #zoom[hidden] { display: none; }
+  #zoom .picture { width: min(98vw, calc(96vh * 16 / 9)); }
+</style>
+</head>
+<body>
+<ul id="controls" aria-label="Controls">
+  <li><kbd>Drag</kbd> box Axel: <b class="up">up</b></li>
+  <li><kbd>Click</kbd> <b class="down">down</b>, click again to undo</li>
+  <li><kbd>X</kbd> <b class="unclear">unclear</b>, no box needed</li>
+  <li><kbd>Shift</kbd> + <kbd>Drag</kbd> box <b class="ruby">Ruby</b></li>
+  <li><kbd>C</kbd> copy boxes from the photo before</li>
+  <li><kbd>Space</kbd> hold to see bigger</li>
+  <li><kbd>Backspace</kbd> clear</li>
+  <li><kbd>Enter</kbd> save and next</li>
+  <li>Keys work on the photo under the mouse</li>
+</ul>
+<main id="photos"></main>
+<footer>
+  <button id="back">Back</button>
+  <button id="leave" hidden>Return to all photos</button>
+  <span id="message" role="status">Loading…</span>
+  <button id="next">Save and next</button>
+</footer>
+<div id="zoom" hidden></div>
+
+<script>
+const el = id => document.getElementById(id);
+const DRAG_PIXELS = 5;       // moving less than this counts as a click
+
+let photos = [];             // the list being worked through
+let start = 0;               // where the current batch starts in that list
+let batchSize = 6;
+let allPhotos = null;        // the main list's place, while looking around one photo
+let hovered = null;          // the photo under the mouse
+let busy = false;
+
+const batch = () => photos.slice(start, start + batchSize);
+const labelOf = photo => photo.posture || photo.axel_box || photo.ruby_box
+  ? { posture: photo.posture, axel_box: photo.axel_box, ruby_box: photo.ruby_box } : null;
+const isChanged = photo => JSON.stringify(labelOf(photo)) !== photo.saved;
+const problemWith = photo => {
+  if (photo.posture === "unclear" || !labelOf(photo)) return null;
+  return photo.axel_box ? null : "needs Axel's box, or X if he can't be seen";
+};
+
+// ---- Loading and moving between batches ----
+
+async function loadPhotos(around) {
+  const reply = await fetch("/photos" + (around ? "?around=" + around : ""));
+  const body = await reply.json();
+  if (!reply.ok) throw new Error(body.error);
+  batchSize = body.photos_per_batch;
+  for (const photo of body.photos) photo.saved = JSON.stringify(labelOf(photo));
+  return body.photos;
+}
+
+async function saveBatch() {
+  if (batch().some(problemWith)) {
+    for (const photo of batch()) photo.card.classList.toggle("problem", !!problemWith(photo));
+    say("Not saved: each highlighted photo " + problemWith(batch().find(problemWith)), true);
+    return false;
+  }
+  const changed = batch().filter(isChanged);
+  if (!changed.length) return true;
+  const labels = Object.fromEntries(changed.map(photo => [photo.name, labelOf(photo)]));
+  const reply = await fetch("/labels", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(labels),
+  });
+  if (!reply.ok) throw new Error((await reply.json()).error);
+  for (const photo of changed) photo.saved = JSON.stringify(labels[photo.name]);
+  return true;
+}
+
+// Every way of leaving a batch saves it first, so nothing is lost.
+async function leaveBatch(then) {
+  if (busy) return;
+  busy = true;
+  try {
+    if (await saveBatch()) await then();
+  } catch (error) {
+    say("Something went wrong, so check this batch: " + error.message, true);
+  }
+  busy = false;
+}
+
+const next = () => leaveBatch(() => {
+  if (start + batchSize < photos.length) { start += batchSize; showBatch(); }
+  else { showBatch(); say("Saved. That's the last of these photos."); }
+});
+const back = () => leaveBatch(() => { start = Math.max(0, start - batchSize); showBatch(); });
+const lookAround = photo => leaveBatch(async () => {
+  const nearby = await loadPhotos(photo.name);
+  allPhotos ??= { start };
+  photos = nearby;
+  start = 0;
+  showBatch();
+});
+const returnToAll = () => leaveBatch(async () => {
+  photos = await loadPhotos();  // loaded again to include labels made while looking around
+  start = allPhotos.start;
+  allPhotos = null;
+  showBatch();
+});
+
+// ---- Drawing the page ----
+
+function say(text, isError = false) {
+  el("message").textContent = text;
+  el("message").className = isError ? "error" : "";
+}
+
+function showBatch() {
+  hovered = null;
+  const columns = batchSize === 1 ? 1 : batchSize <= 4 ? 2 : batchSize <= 9 ? 3 : 4;
+  el("photos").style.setProperty("--columns", columns);
+  el("photos").style.setProperty("--rows", Math.ceil(batchSize / columns));
+  el("photos").replaceChildren(...batch().map(makeCard));
+  el("back").disabled = start === 0;
+  el("leave").hidden = !allPhotos;
+  if (!photos.length) {
+    el("next").disabled = true;
+    say("There are no photos in training_data/images yet.");
+    return;
+  }
+  const labelled = photos.filter(photo => photo.saved !== "null").length;
+  say(`Photos ${start + 1} to ${start + batch().length} of ${photos.length}` +
+      (allPhotos ? " around this moment" : "") + `, ${labelled} labelled`);
+}
+
+function makeCard(photo) {
+  const card = document.createElement("div");
+  card.className = "photo";
+  card.innerHTML = `<div class="picture"><img alt=""></div>
+    <div class="caption"><span></span><b></b><button>Show more around here</button></div>`;
+  const picture = card.querySelector(".picture");
+  card.querySelector("img").src = "/image/" + photo.name;
+  card.querySelector("span").textContent = new Date(photo.taken_at).toLocaleString("en-GB",
+    { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  card.querySelector("button").onclick = () => lookAround(photo);
+  card.onpointerenter = () => hovered = photo;
+  card.onpointerleave = () => { if (hovered === photo) hovered = null; };
+  picture.onpointerdown = event => startDrag(event, photo, picture);
+  photo.card = card;
+  showLabel(photo);
+  card.querySelector("img").onload = () => showLabel(photo);  // boxes need the image's size
+  return card;
+}
+
+function showLabel(photo) {
+  photo.card.dataset.posture = photo.posture ?? "";
+  photo.card.querySelector("b").textContent = photo.posture?.toUpperCase() ?? "";
+  if (!problemWith(photo)) photo.card.classList.remove("problem");
+  drawBoxes(photo.card.querySelector(".picture"), photo);
+}
+
+function drawBoxes(picture, photo) {
+  picture.querySelectorAll(".box").forEach(box => box.remove());
+  const image = picture.querySelector("img");
+  if (!image.naturalWidth) return;
+  for (const [key, className] of [["axel_box", "box"], ["ruby_box", "box ruby"]]) {
+    if (!photo[key]) continue;
+    const [left, top, width, height] = photo[key];
+    const box = document.createElement("div");
+    box.className = className;
+    box.style.left = 100 * left / image.naturalWidth + "%";
+    box.style.top = 100 * top / image.naturalHeight + "%";
+    box.style.width = 100 * width / image.naturalWidth + "%";
+    box.style.height = 100 * height / image.naturalHeight + "%";
+    picture.append(box);
+  }
+}
+
+// ---- Mouse and keyboard ----
+
+function startDrag(event, photo, picture) {
+  const image = picture.querySelector("img");
+  if (event.button !== 0 || !image.naturalWidth || busy) return;
+  event.preventDefault();
+  picture.setPointerCapture(event.pointerId);
+  const area = image.getBoundingClientRect();
+  const key = event.shiftKey ? "ruby_box" : "axel_box";
+  const before = photo[key];
+  let dragged = false;
+
+  const boxTo = move => {
+    const across = x => Math.round(Math.min(Math.max((x - area.left) / area.width, 0), 1) * image.naturalWidth);
+    const down = y => Math.round(Math.min(Math.max((y - area.top) / area.height, 0), 1) * image.naturalHeight);
+    const [x1, x2] = [across(event.clientX), across(move.clientX)].sort((a, b) => a - b);
+    const [y1, y2] = [down(event.clientY), down(move.clientY)].sort((a, b) => a - b);
+    return x2 > x1 && y2 > y1 ? [x1, y1, x2 - x1, y2 - y1] : before;
+  };
+  picture.onpointermove = move => {
+    dragged ||= Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) >= DRAG_PIXELS;
+    if (dragged) { photo[key] = boxTo(move); drawBoxes(picture, photo); }
+  };
+  const finish = () => { picture.onpointermove = picture.onpointerup = picture.onpointercancel = null; };
+  picture.onpointerup = () => {
+    finish();
+    if (!dragged && !event.shiftKey) {
+      photo.posture = photo.posture === "down" ? (photo.axel_box ? "up" : null) : "down";
+    } else if (photo.axel_box && key === "axel_box") {
+      photo.posture ??= "up";
+    }
+    showLabel(photo);
+  };
+  picture.onpointercancel = () => { finish(); photo[key] = before; showLabel(photo); };
+}
+
+function copyBoxes(photo) {
+  const previous = photos[photos.indexOf(photo) - 1];
+  if (!previous?.axel_box && !previous?.ruby_box) {
+    say("The photo before has no boxes to copy", true);
+    return;
+  }
+  photo.axel_box = previous.axel_box;
+  photo.ruby_box = previous.ruby_box;
+  if (photo.axel_box) photo.posture ??= "up";
+}
+
+function showZoom(photo) {
+  const picture = photo.card.querySelector(".picture").cloneNode(true);
+  picture.style.setProperty("--colour", getComputedStyle(photo.card).getPropertyValue("--colour"));
+  el("zoom").replaceChildren(picture);
+  el("zoom").hidden = false;
+}
+
+document.addEventListener("keydown", event => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (!event.repeat && photos.length) next();
+    return;
+  }
+  if (event.key === " ") {
+    event.preventDefault();
+    if (hovered && el("zoom").hidden) showZoom(hovered);
+    return;
+  }
+  if (!hovered || busy || event.repeat) return;
+  const key = event.key.toLowerCase();
+  if (key === "x") {
+    hovered.posture = hovered.posture !== "unclear" ? "unclear" : hovered.axel_box ? "up" : null;
+  } else if (key === "c") {
+    copyBoxes(hovered);
+  } else if (key === "backspace" || key === "delete") {
+    hovered.posture = hovered.axel_box = hovered.ruby_box = null;
+  } else return;
+  event.preventDefault();
+  showLabel(hovered);
+});
+document.addEventListener("keyup", event => {
+  if (event.key === " ") { event.preventDefault(); el("zoom").hidden = true; }
+});
+addEventListener("blur", () => el("zoom").hidden = true);
+addEventListener("beforeunload", event => { if (batch().some(isChanged)) event.preventDefault(); });
+
+el("next").onclick = next;
+el("back").onclick = back;
+el("leave").onclick = returnToAll;
+
+loadPhotos().then(loaded => {
+  photos = loaded;
+  // Carry on from the first photo that isn't labelled yet.
+  const first = photos.findIndex(photo => photo.saved === "null");
+  start = first < 0 ? 0 : first - first % batchSize;
+  showBatch();
+}).catch(error => say("Couldn't load the photos: " + error.message, true));
+</script>
+</body>
+</html>

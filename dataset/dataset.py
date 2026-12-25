@@ -3,7 +3,7 @@
 import json
 import shutil
 from dataclasses import dataclass
-from datetime import UTC
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 
@@ -97,6 +97,14 @@ class Dataset:
             axel_box=_box_from_list(values["axel_box"]),
             ruby_box=_box_from_list(values["ruby_box"]),
         )
+
+    def delete_label(self, name: str) -> None:
+        """Make an image unlabelled again."""
+        self._label_path(name).unlink(missing_ok=True)
+
+    def taken_at(self, name: str) -> datetime:
+        """When a photo was taken, worked out from its name."""
+        return datetime.strptime(name, "%Y-%m-%d_%H-%M-%S-%f").replace(tzinfo=UTC)
 
     def free_gb(self) -> float:
         """How much space is left where the images are stored."""
