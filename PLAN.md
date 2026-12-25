@@ -87,13 +87,16 @@ Everything runs on the Pi. No images go to a cloud service.
 - [ ] Position the lamp to avoid glare and dark corners, with cables out of chewing range.
 - [ ] Set and lock focus; compare day and night test shots.
 - [ ] Build image collection:
-  - saves one frame every 30 seconds
-  - keeps the last 10 minutes at one frame every 2 seconds in a rolling buffer
-  - stops saving before the card fills up
+  - saves one photo every 5 seconds, set in `settings.toml`
+  - stops saving before the card fills up, and says so on the page
 - [ ] Build a simple phone page with the live view and a **"He's down"** button.
 - [ ] Start collection automatically with `systemd` once the camera is mounted.
 
-**The button matters most.** `DOWN` moments are rare and short because you pick him up. Pressing it, even just after picking him up, saves the last 10 minutes. Always pick him up as normal; never leave him down for a photo.
+**The button matters most.** `DOWN` moments are rare and short because you pick him up. Pressing it, even just after picking him up, records the time, so the labelling page can go straight to the photos before it. Always pick him up as normal; never leave him down for a photo.
+
+**Live view:** fast pictures, a few a second, made with `take_photo()`. It must be easy to switch to smooth video later without changing how photos are saved.
+
+**Storage:** about 17,000 photos a day, an estimated 3 to 7 GB. The Pi would fill up in 1 to 2 weeks, so photos need copying to the Mac and clearing off regularly.
 
 **Done when:** it runs for 24 hours unattended with clear day and night images.
 
@@ -239,22 +242,45 @@ A label file:
 - A misspelt posture is an error, and so is `up` or `down` without an `axel_box`.
 - It only stores and loads. When to save a photo belongs in `collect`; splitting into training and test sets belongs in `train`.
 
+## Collection design (approved)
+
+```
+collect/
+  collector.py    takes photos and saves one every 5 seconds     step 1
+  run.py          reads the settings and starts everything       step 1
+  live_view.py    LiveView and FastPictures                      step 2
+  web_page.py     the phone page and "He's down" button          step 2
+settings.toml     timings, focus and storage limit               step 1
+```
+
+- Only one program can use the camera at a time, so `Collector` takes every photo and passes each one to the live view.
+- If the camera fails, collection stops with an error instead of carrying on without saving.
+- Started on the Pi with `python3 -m collect.run`, from the project folder.
+
+**Live view:** `LiveView` is an abstract class, so it can be switched by changing the one line that chooses which to use. `FastPictures` comes first; `SmoothVideo` could be added later, and would need a video function in `PiCamera`.
+
+| Function | What it does |
+|---|---|
+| `page_html()` | What the page shows in the live view area |
+| `new_photo(photo)` | Called each time a photo is taken |
+| `send_to(browser)` | Sends the live view to whoever is watching |
+
 ## Main risks
 
 | Risk | Response |
 |---|---|
-| Too few `DOWN` examples | "He's down" button and rolling buffer; keep collecting after launch |
+| Too few `DOWN` examples | Photo every 5 seconds and the "He's down" button; keep collecting after launch |
 | Axel is dark and may blend into shadows at night | Check lamp position in Phase 1, before collecting data |
 | Ruby blocks or cuddles up to Axel | Label these cases on purpose; use `UNCLEAR` if unclear |
 | Camera gets knocked | Firm mount; compare the view with a reference image |
-| microSD fills or wears out | Storage limit, rolling buffer in memory, copies on the Mac |
+| microSD fills or wears out | Storage limit, regular copies to the Mac |
 
 ## Still to confirm
 
 **Code decisions, in order**
 
 1. Collection
-2. Then, labelling, training and the final system, each agreed before it is written
+2. Then labelling, training and the final system, each agreed before it is written
 
 **Setup questions**
 
