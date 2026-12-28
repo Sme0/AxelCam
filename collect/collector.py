@@ -32,6 +32,14 @@ class Collector:
         finally:
             self._camera.stop()
 
+    def run_once(self) -> None:
+        """Save one photo, then turn the camera off."""
+        self._camera.start()
+        try:
+            self._save_photo()
+        finally:
+            self._camera.stop()
+
     def _save_photo(self) -> None:
         photo = self._camera.take_photo()
         was_full = self._storage_full

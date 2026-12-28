@@ -258,7 +258,7 @@ settings.toml     timings, focus and storage limit
 
 - Only one program can use the camera at a time, so `Collector` takes every photo while collecting.
 - If the camera fails, collection stops with an error instead of carrying on without saving.
-- Started on the Pi with `python3 -m collect.run`, from the project folder.
+- Started on the Pi with `python3 -m collect.run`, from the project folder. Add `--once` to take a single photo and exit.
 
 ## Labelling page design (approved)
 
