@@ -81,7 +81,7 @@ Change these in `settings.toml`, then restart the program.
 | `lens_position` | Focus: 1 / distance in metres, so 0.5 is 2 metres away |
 | `seconds_between_photos` | Time between photos when collecting |
 | `min_free_gb` | Stops saving photos when there is less storage left than this |
-| `photos_per_batch` | How many photos the labelling page shows at once |
+| `photos_per_batch` | How many photos the labelling page shows at once, including the photo before |
 | `minutes_between_photos` | Minimum gap between photos on the labelling page, to skip near-identical ones |
 | `nearby_minutes` | **Show nearby** shows photos up to this long before and after the one you pick |
 | `copy_within_minutes` | `C` only copies if the photo before was taken at most this long earlier |

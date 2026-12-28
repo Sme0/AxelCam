@@ -8,21 +8,21 @@
           --page: #131417; --panel: #1d1f24; --line: #32353c; --text: #eceef1; --quiet: #a0a6b0; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; gap: 12px; padding: 14px 20px;
+  body { margin: 0; min-height: 100vh; display: flex; gap: 16px; padding: 14px 16px;
          background: var(--page); color: var(--text); font: 15px/1.4 system-ui, sans-serif; }
   .up { color: var(--up); } .down { color: var(--down); }
   .unclear { color: var(--unclear); } .ruby { color: var(--ruby); }
 
-  header, footer { display: flex; gap: 16px; align-items: center; }
+  aside { flex: 0 0 230px; display: flex; flex-direction: column; gap: 12px;
+          position: sticky; top: 14px; height: calc(100vh - 28px); overflow-y: auto; }
   h1 { margin: 0; font-size: 19px; }
-  #progress { flex: 1; height: 8px; border: 0; border-radius: 4px; appearance: none; background: var(--line); }
+  #progress { flex: none; width: 100%; height: 8px; border: 0; border-radius: 4px; appearance: none; background: var(--line); }
   #progress::-webkit-progress-bar { border-radius: 4px; background: var(--line); }
   #progress::-webkit-progress-value { border-radius: 4px; background: var(--up); }
   #progress::-moz-progress-bar { border-radius: 4px; background: var(--up); }
   #count { color: var(--quiet); font-variant-numeric: tabular-nums; }
 
-  #controls { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between;
-              gap: 6px 24px; margin: 0; padding: 10px 16px; list-style: none;
+  #controls { display: grid; gap: 9px; margin: 0; padding: 12px 14px; list-style: none;
               border-radius: 10px; background: var(--panel); font-size: 14px; }
   kbd { display: inline-block; margin-right: 4px; padding: 0 7px; border: 1px solid #555a64; border-radius: 5px;
         background: #2a2d34; font: 12px/20px system-ui, sans-serif; }
@@ -31,8 +31,8 @@
             grid-template-columns: repeat(var(--columns), auto); }
   .photo { --colour: var(--line); overflow: hidden; border: 2px solid var(--colour); border-radius: 10px;
            background: var(--panel);
-           width: max(240px, min(calc((100vw - 40px - 14px * (var(--columns) - 1)) / var(--columns)),
-                  calc(((100vh - 214px) / var(--rows) - 50px) * 16 / 9))); }
+           width: max(240px, min(calc((100vw - 32px - 246px - 14px * (var(--columns) - 1)) / var(--columns)),
+                  calc(((100vh - 28px - 14px * (var(--rows) - 1)) / var(--rows) - 42px) * 16 / 9))); }
   .photo[data-posture=up] { --colour: var(--up); }
   .photo[data-posture=down] { --colour: var(--down); }
   .photo[data-posture=unclear] { --colour: var(--unclear); }
@@ -56,7 +56,9 @@
   .caption button { padding: 2px 9px; font-size: 13px; }
   #next { border-color: var(--text); background: var(--text); color: var(--page); font-weight: 600; }
   #next:hover:not(:disabled) { background: #fff; }
-  #message { flex: 1; text-align: center; color: var(--quiet); }
+  .before .caption span::before { content: "Before: "; color: var(--quiet); }
+  #message { margin-top: auto; color: var(--quiet); font-size: 14px; }
+  #buttons { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
   #message.error { color: #ff9d94; font-weight: 600; }
 
   #empty { flex: 1; display: grid; place-content: center; gap: 6px; text-align: center; color: var(--quiet); }
@@ -66,30 +68,30 @@
 </style>
 </head>
 <body>
-<header>
+<aside>
   <h1>AxelCam labelling</h1>
   <progress id="progress" value="0" max="1" aria-label="Photos labelled"></progress>
   <span id="count"></span>
   <button id="toggle">Show labelled photos</button>
   <button id="leave" hidden>Return</button>
-</header>
-<ul id="controls" aria-label="Controls, for the photo under the mouse">
-  <li><kbd>Drag</kbd> Box Axel, <b class="up">up</b></li>
-  <li><kbd>Click</kbd> <b class="down">Down</b>, or undo it</li>
-  <li><kbd>X</kbd> <b class="unclear">Unclear</b>, no box needed</li>
-  <li><kbd>Shift</kbd><kbd>Drag</kbd> Box <b class="ruby">Ruby</b></li>
-  <li><kbd>C</kbd> Copy the photo before</li>
-  <li><kbd>Space</kbd> Hold to see bigger</li>
-  <li><kbd>Backspace</kbd> Clear the photo</li>
-  <li><kbd>Enter</kbd> Save and next</li>
-</ul>
+  <ul id="controls" aria-label="Controls, for the photo under the mouse">
+    <li><kbd>Drag</kbd> Box Axel, <b class="up">up</b></li>
+    <li><kbd>Click</kbd> <b class="down">Down</b>, or undo it</li>
+    <li><kbd>X</kbd> <b class="unclear">Unclear</b>, no box</li>
+    <li><kbd>Shift</kbd><kbd>Drag</kbd> Box <b class="ruby">Ruby</b></li>
+    <li><kbd>C</kbd> Copy the photo before</li>
+    <li><kbd>Space</kbd> Hold to see bigger</li>
+    <li><kbd>Backspace</kbd> Clear</li>
+    <li><kbd>Enter</kbd> Save and next</li>
+  </ul>
+  <span id="message" role="status">Loading…</span>
+  <div id="buttons">
+    <button id="back">Back</button>
+    <button id="next">Save and next</button>
+  </div>
+</aside>
 <main id="photos"></main>
 <section id="empty" hidden><h2></h2><span></span></section>
-<footer>
-  <button id="back">Back</button>
-  <span id="message" role="status">Loading…</span>
-  <button id="next">Save and next</button>
-</footer>
 <div id="zoom" hidden></div>
 
 <script>
@@ -100,13 +102,14 @@ let loaded = [];             // every photo from the server, labelled or not
 let photos = [];             // the ones being worked through
 let showLabelled = false;    // whether that includes photos labelled earlier
 let start = 0;               // where the current batch starts in that list
-let batchSize = 6;
+let batchSize = 3;           // how many are new each time, besides the photo before
 let copyWithinMinutes = 30;
 let mainList = null;         // the main list and place in it, while looking around one photo
 let hovered = null;          // the photo under the mouse
 let busy = false;
 
-const batch = () => photos.slice(start, start + batchSize);
+const photoBefore = () => loaded[loaded.indexOf(photos[start]) - 1];  // may be labelled earlier
+const batch = () => [photoBefore(), ...photos.slice(start, start + batchSize)].filter(Boolean);
 const labelOf = photo => photo.posture || photo.axel_box || photo.ruby_box
   ? { posture: photo.posture, axel_box: photo.axel_box, ruby_box: photo.ruby_box } : null;
 const isChanged = photo => JSON.stringify(labelOf(photo)) !== photo.saved;
@@ -121,7 +124,7 @@ async function loadPhotos(around) {
   const reply = await fetch("/photos" + (around ? "?around=" + around : ""));
   const body = await reply.json();
   if (!reply.ok) throw new Error(body.error);
-  batchSize = body.photos_per_batch;
+  batchSize = Math.max(1, body.photos_per_batch - 1);
   copyWithinMinutes = body.copy_within_minutes;
   for (const photo of body.photos) photo.saved = JSON.stringify(labelOf(photo));
   return body.photos;
@@ -174,7 +177,7 @@ const next = () => leaveBatch(async () => {
 });
 const back = () => leaveBatch(() => { start = Math.max(0, start - batchSize); showBatch(); });
 const toggleLabelled = () => leaveBatch(async () => {
-  const current = batch()[0]?.name;
+  const current = photos[start]?.name;
   loaded = await loadPhotos();
   showLabelled = !showLabelled;
   choosePhotos();
@@ -210,10 +213,12 @@ function say(text, isError = false) {
 
 function showBatch() {
   hovered = null;
-  const columns = batchSize === 1 ? 1 : batchSize <= 4 ? 2 : batchSize <= 9 ? 3 : 4;
+  const shown = batchSize + 1;
+  const columns = shown <= 4 ? 2 : shown <= 9 ? 3 : 4;
   el("photos").style.setProperty("--columns", columns);
-  el("photos").style.setProperty("--rows", Math.ceil(batchSize / columns));
+  el("photos").style.setProperty("--rows", Math.ceil(shown / columns));
   el("photos").replaceChildren(...batch().map(makeCard));
+  photoBefore()?.card.classList.add("before");
   el("back").disabled = start === 0;
   el("leave").hidden = !mainList;
   el("toggle").hidden = !!mainList;
@@ -232,7 +237,7 @@ function showBatch() {
     say("");
     return;
   }
-  say(`Photos ${start + 1} to ${start + batch().length} of ${photos.length}` +
+  say(`Photos ${start + 1} to ${Math.min(start + batchSize, photos.length)} of ${photos.length}` +
       (mainList ? " around this moment" : showLabelled ? "" : " to label") +
       ". Keys work on the photo under the mouse.");
 }
@@ -317,12 +322,16 @@ function startDrag(event, photo, picture) {
 }
 
 function copyLabel(photo) {
-  const previous = loaded[loaded.indexOf(photo) - 1];  // may be labelled earlier and hidden
-  if (!previous || !labelOf(previous)) {
+  const previous = batch()[batch().indexOf(photo) - 1];  // always one you can see
+  if (!previous) {
+    say("There's no earlier photo on the page to copy", true);
+    return;
+  }
+  if (!labelOf(previous)) {
     say("The photo before has no label to copy", true);
     return;
   }
-  // It may be hidden, so an old label could be copied without you noticing.
+  // The rabbits have probably moved since then.
   if (new Date(photo.taken_at) - new Date(previous.taken_at) > copyWithinMinutes * 60000) {
     say(`Not copied: the photo before was taken more than ${copyWithinMinutes} minutes earlier`, true);
     return;

@@ -262,7 +262,7 @@ settings.toml     timings, focus and storage limit
 
 ## Labelling page design (approved)
 
-Runs on the Pi with `python3 -m label.run`, even while photos are being collected. Opened on the Mac at `http://pi5.local:8001`. Home Wi-Fi only, with no password for now. It shows 6 photos at a time, one per minute. Both numbers are in `settings.toml`.
+Runs on the Pi with `python3 -m label.run`, even while photos are being collected. Opened on the Mac at `http://pi5.local:8001`. Home Wi-Fi only, with no password for now. It shows 4 photos at a time, at least a minute apart: the photo before, then 3 to label. Both numbers are in `settings.toml`.
 
 | Control | What it does |
 |---|---|
@@ -270,13 +270,13 @@ Runs on the Pi with `python3 -m label.run`, even while photos are being collecte
 | Click | Marks him `down` (red). Click again to change it back |
 | `X` | Marks the photo `unclear`. No box needed |
 | Shift and drag | Draws Ruby's box (blue) |
-| `C` | Copies everything from the photo before: up, down or unclear, and the boxes. Refuses if that photo was taken more than 30 minutes earlier (set in `settings.toml`) |
+| `C` | Copies everything from the photo shown before it: up, down or unclear, and the boxes. Refuses if that photo was taken more than 30 minutes earlier (set in `settings.toml`) |
 | Hold Space | Shows the photo bigger |
 | Backspace | Clears the photo |
 | Show nearby | Shows every photo within 10 minutes of that one, for labelling a fall (set in `settings.toml`) |
 
 - Photos left alone stay unlabelled. They are never saved as `up`.
-- Only unlabelled photos are shown. **Show labelled photos** brings back the rest, to check or change them.
+- Only unlabelled photos are shown, plus the photo before them, so you can see what `C` copies. **Show labelled photos** brings back the rest, to check or change them.
 - A photo marked `up` or `down` without Axel's box is highlighted, and nothing is saved until it is fixed.
 - Whether a model should help draw boxes is for Sam to decide later.
 
