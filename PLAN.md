@@ -89,7 +89,7 @@ Everything runs on the Pi. No images go to a cloud service.
 - [ ] Position the lamp to avoid glare and dark corners, with cables out of chewing range.
 - [ ] Set and lock focus; compare day and night test shots.
 - [x] Build image collection:
-  - saves one photo every 5 seconds, set in `settings.toml`
+  - saves one photo every 2 minutes, set in `settings.toml`
   - stops saving before the card fills up
 - [ ] Start collection automatically with `systemd` once the camera is mounted.
 
@@ -162,7 +162,7 @@ The page starts on home Wi-Fi only. Tailscale is the likely option for remote ac
 AxelCam/
   camera/        taking photos
   dataset/       saving and loading training images and labels
-  collect/       takes a photo every 5 seconds   runs on the Pi
+  collect/       takes a photo every 2 minutes   runs on the Pi
   label/         the labelling page              runs on the Pi, opened on the Mac
   train/         train and test, rerunnable      runs on the Mac
   monitor/       works out if he's up or down    runs on the Pi
@@ -251,7 +251,7 @@ A label file:
 
 ```
 collect/
-  collector.py    takes photos and saves one every 5 seconds
+  collector.py    takes photos and saves one every 2 minutes
   run.py          reads the settings and starts everything
 settings.toml     timings, focus and storage limit
 ```
@@ -293,7 +293,7 @@ It starts with fast pictures, a few a second, made with `take_photo()`. `LiveVie
 
 | Risk | Response |
 |---|---|
-| Too few `DOWN` examples | A photo every 5 seconds, day and night; keep collecting after launch |
+| Too few `DOWN` examples | A photo every 2 minutes, day and night; keep collecting after launch |
 | Axel is dark and may blend into shadows at night | Check lamp position in Phase 1, before collecting data |
 | Ruby blocks or cuddles up to Axel | Label these cases on purpose; use `UNCLEAR` if unclear |
 | Camera gets knocked | Firm mount; compare the view with a reference image |
