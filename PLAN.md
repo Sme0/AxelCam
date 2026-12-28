@@ -270,7 +270,7 @@ Runs on the Pi with `python3 -m label.run`, even while photos are being collecte
 | Click | Marks him `down` (red). Click again to change it back |
 | `X` | Marks the photo `unclear`. No box needed |
 | Shift and drag | Draws Ruby's box (blue) |
-| `C` | Copies the boxes, but not up or down, from the photo before |
+| `C` | Copies everything from the photo before: up, down or unclear, and the boxes |
 | Hold Space | Shows the photo bigger |
 | Backspace | Clears the photo |
 | Show more around here | Shows every photo near that one, for labelling a fall |

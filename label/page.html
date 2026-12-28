@@ -47,7 +47,7 @@
   <li><kbd>Click</kbd> <b class="down">down</b>, click again to undo</li>
   <li><kbd>X</kbd> <b class="unclear">unclear</b>, no box needed</li>
   <li><kbd>Shift</kbd> + <kbd>Drag</kbd> box <b class="ruby">Ruby</b></li>
-  <li><kbd>C</kbd> copy boxes from the photo before</li>
+  <li><kbd>C</kbd> copy label and boxes from the photo before</li>
   <li><kbd>Space</kbd> hold to see bigger</li>
   <li><kbd>Backspace</kbd> clear</li>
   <li><kbd>Enter</kbd> save and next</li>
@@ -245,15 +245,13 @@ function startDrag(event, photo, picture) {
   picture.onpointercancel = () => { finish(); photo[key] = before; showLabel(photo); };
 }
 
-function copyBoxes(photo) {
+function copyLabel(photo) {
   const previous = photos[photos.indexOf(photo) - 1];
-  if (!previous?.axel_box && !previous?.ruby_box) {
-    say("The photo before has no boxes to copy", true);
+  if (!previous || !labelOf(previous)) {
+    say("The photo before has no label to copy", true);
     return;
   }
-  photo.axel_box = previous.axel_box;
-  photo.ruby_box = previous.ruby_box;
-  if (photo.axel_box) photo.posture ??= "up";
+  Object.assign(photo, labelOf(previous));
 }
 
 function showZoom(photo) {
@@ -280,7 +278,7 @@ document.addEventListener("keydown", event => {
   if (key === "x") {
     hovered.posture = hovered.posture !== "unclear" ? "unclear" : hovered.axel_box ? "up" : null;
   } else if (key === "c") {
-    copyBoxes(hovered);
+    copyLabel(hovered);
   } else if (key === "backspace" || key === "delete") {
     hovered.posture = hovered.axel_box = hovered.ruby_box = null;
   } else return;
