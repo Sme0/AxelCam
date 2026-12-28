@@ -80,6 +80,7 @@ Change these in `settings.toml`, then restart the program.
 | `min_free_gb` | Stops saving photos when there is less storage left than this |
 | `photos_per_batch` | How many photos the labelling page shows at once |
 | `minutes_between_photos` | Minimum gap between photos on the labelling page, to skip near-identical ones |
+| `copy_within_minutes` | `C` only copies if the photo before was taken at most this long earlier |
 | `port` | The number at the end of the labelling page's address |
 
 ## Folders

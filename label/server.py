@@ -18,7 +18,11 @@ PAGE = Path(__file__).with_name("page.html")
 
 
 def make_server(
-    dataset: Dataset, photos_per_batch: int, minutes_between_photos: float, port: int
+    dataset: Dataset,
+    photos_per_batch: int,
+    minutes_between_photos: float,
+    copy_within_minutes: float,
+    port: int,
 ) -> ThreadingHTTPServer:
     gap = timedelta(minutes=minutes_between_photos)
 
@@ -34,7 +38,11 @@ def make_server(
                     middle = parse_qs(url.query).get("around")
                     names = around(dataset, middle[0], gap) if middle else spaced_out(dataset, gap)
                     photos = [_photo_details(dataset, name) for name in names]
-                    self._json(200, {"photos_per_batch": photos_per_batch, "photos": photos})
+                    self._json(200, {
+                        "photos_per_batch": photos_per_batch,
+                        "copy_within_minutes": copy_within_minutes,
+                        "photos": photos,
+                    })
                 elif url.path.startswith("/image/"):
                     name = url.path.removeprefix("/image/")
                     dataset.taken_at(name)  # an error unless it's a real photo name

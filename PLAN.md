@@ -270,12 +270,13 @@ Runs on the Pi with `python3 -m label.run`, even while photos are being collecte
 | Click | Marks him `down` (red). Click again to change it back |
 | `X` | Marks the photo `unclear`. No box needed |
 | Shift and drag | Draws Ruby's box (blue) |
-| `C` | Copies everything from the photo before: up, down or unclear, and the boxes |
+| `C` | Copies everything from the photo before: up, down or unclear, and the boxes. Refuses if that photo was taken more than 30 minutes earlier (set in `settings.toml`) |
 | Hold Space | Shows the photo bigger |
 | Backspace | Clears the photo |
-| Show more around here | Shows every photo near that one, for labelling a fall |
+| Show nearby | Shows every photo near that one, for labelling a fall |
 
 - Photos left alone stay unlabelled. They are never saved as `up`.
+- Only unlabelled photos are shown. **Show labelled photos** brings back the rest, to check or change them.
 - A photo marked `up` or `down` without Axel's box is highlighted, and nothing is saved until it is fixed.
 - Whether a model should help draw boxes is for Sam to decide later.
 
