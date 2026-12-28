@@ -21,10 +21,12 @@ def make_server(
     dataset: Dataset,
     photos_per_batch: int,
     minutes_between_photos: float,
+    nearby_minutes: float,
     copy_within_minutes: float,
     port: int,
 ) -> ThreadingHTTPServer:
     gap = timedelta(minutes=minutes_between_photos)
+    nearby = timedelta(minutes=nearby_minutes)
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -36,7 +38,10 @@ def make_server(
                     self._reply(200, "text/html; charset=utf-8", PAGE.read_bytes())
                 elif url.path == "/photos":
                     middle = parse_qs(url.query).get("around")
-                    names = around(dataset, middle[0], gap) if middle else spaced_out(dataset, gap)
+                    if middle:
+                        names = around(dataset, middle[0], nearby)
+                    else:
+                        names = spaced_out(dataset, gap)
                     photos = [_photo_details(dataset, name) for name in names]
                     self._json(200, {
                         "photos_per_batch": photos_per_batch,

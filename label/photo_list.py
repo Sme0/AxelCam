@@ -17,9 +17,11 @@ def spaced_out(dataset: Dataset, gap: timedelta) -> list[str]:
     return chosen
 
 
-def around(dataset: Dataset, middle: str, gap: timedelta) -> list[str]:
+def around(dataset: Dataset, middle: str, nearby: timedelta) -> list[str]:
     """Every photo within this long before or after one photo."""
     middle_time = dataset.taken_at(middle)
     return [
-        name for name in dataset.image_names() if abs(dataset.taken_at(name) - middle_time) <= gap
+        name
+        for name in dataset.image_names()
+        if abs(dataset.taken_at(name) - middle_time) <= nearby
     ]

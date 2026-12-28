@@ -273,7 +273,7 @@ Runs on the Pi with `python3 -m label.run`, even while photos are being collecte
 | `C` | Copies everything from the photo before: up, down or unclear, and the boxes. Refuses if that photo was taken more than 30 minutes earlier (set in `settings.toml`) |
 | Hold Space | Shows the photo bigger |
 | Backspace | Clears the photo |
-| Show nearby | Shows every photo near that one, for labelling a fall |
+| Show nearby | Shows every photo within 10 minutes of that one, for labelling a fall (set in `settings.toml`) |
 
 - Photos left alone stay unlabelled. They are never saved as `up`.
 - Only unlabelled photos are shown. **Show labelled photos** brings back the rest, to check or change them.

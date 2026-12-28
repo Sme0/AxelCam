@@ -10,5 +10,6 @@ min_free_gb = 5             # stop saving when the card has less than this left
 [label]
 photos_per_batch = 6
 minutes_between_photos = 1
+nearby_minutes = 10         # Show nearby shows photos up to this long before and after
 copy_within_minutes = 30    # C only copies if the photo before was taken at most this long earlier
 port = 8001                 # the number at the end of the page's address

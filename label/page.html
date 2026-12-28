@@ -188,7 +188,8 @@ const lookAround = photo => leaveBatch(async () => {
   const nearby = await loadPhotos(photo.name);
   mainList ??= { names: photos.map(photo => photo.name), start };
   loaded = photos = nearby;
-  start = 0;
+  const index = photos.findIndex(({ name }) => name === photo.name);
+  start = index - index % batchSize;  // the batch with the photo you picked
   showBatch();
 });
 const returnToMain = () => leaveBatch(async () => {
