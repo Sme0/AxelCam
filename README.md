@@ -30,10 +30,13 @@ Run the Python commands from the project folder.
 
 | Command | Where | What it does |
 |---|---|---|
-| `python3 -m collect.run` | Pi | Saves a photo every 2 minutes until you press Ctrl+C |
+| `nohup python3 -u -m collect.run >> collect.log 2>&1 &` | Pi | Saves a photo every 2 minutes, and keeps going after you close `ssh` |
+| `pgrep -af collect.run` | Pi | Shows whether it's running. No output means it isn't |
+| `tail collect.log` | Pi | Shows the latest messages, including any error that stopped it |
+| `pkill -INT -f collect.run` | Pi | Stops it, the same as pressing Ctrl+C. Works from a new `ssh` session |
 | `python3 -m collect.run --once` | Pi | Saves one photo and exits |
 
-Only one of these can run at a time, because they share the camera.
+Only one collector can run at a time, because they share the camera. Stop it before using `--once` or starting it again. It doesn't restart by itself if the Pi turns off.
 
 ### Label photos
 
