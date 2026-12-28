@@ -43,6 +43,14 @@ Only one of these can run at a time, because they share the camera.
 
 Then open <http://pi5.local:8001> on the Mac, on the home Wi-Fi. The controls are shown on the page. It can run at the same time as collecting, in a second terminal window.
 
+### Copy photos and labels to the Mac
+
+| Command | Where | What it does |
+|---|---|---|
+| `rsync -a pi5:AxelCam/training_data/ training_data/` | Mac | Copies anything new or changed from the Pi, for training and as a backup |
+
+It never deletes anything, so a label you clear on the Pi stays on the Mac. If it's interrupted, run it again. Only label on the Pi, because the copy goes one way. The command assumes the project is in `~/AxelCam` on the Pi.
+
 ### Check on the Pi
 
 | Command | Where | What it does |

@@ -107,7 +107,7 @@ You decide every posture label. The tool never suggests one.
   - shows photos in small batches, big enough to see Axel in each one
   - boxes and up, down or unclear are all done on the same page
   - the controls are always shown on the page
-- [ ] Build a way to copy photos and labels to the Mac, for training and as a backup.
+- [x] Copy photos and labels to the Mac, for training and as a backup: one `rsync` command, in the README.
 - [ ] Skip near-identical frames so you aren't labelling the same picture repeatedly.
 
 **First target (a starting guess, adjusted by results):**
@@ -303,9 +303,8 @@ It starts with fast pictures, a few a second, made with `take_photo()`. `LiveVie
 
 **Code decisions, in order**
 
-1. Copying photos and labels to the Mac
-2. Starting collection and the labelling page automatically when the Pi turns on
-3. Then training, the final system and the viewing website, each agreed before it is written
+1. Starting collection and the labelling page automatically when the Pi turns on
+2. Then training, the final system and the viewing website, each agreed before it is written
 
 **Setup questions**
 
