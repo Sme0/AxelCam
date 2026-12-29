@@ -122,7 +122,8 @@ Separate falls matter more than the image count: 300 frames of one fall teach th
 ## Phase 3: Train and test
 
 - [x] Build training and testing for the rabbit detector.
-- [ ] Train a detector good enough to suggest boxes on the labelling page.
+- [x] Suggest boxes on the labelling page with the first detector.
+- [ ] Retrain the detector with more days of photos.
 - [ ] Train the posture classifier on the Mac, once there are more `down` photos.
 - [ ] Hold back whole falls and whole days for testing. Randomly splitting frames would put near-identical images in both sets and make the results look better than they are.
 - [ ] Review every mistake by eye, then collect more of whatever it gets wrong.
@@ -269,19 +270,21 @@ Runs on the Pi with `python3 -m label.run`, even while photos are being collecte
 
 | Control | What it does |
 |---|---|
-| Drag | Draws Axel's box and marks him `up` (green) |
-| Click | Marks him `down` (red). Click again to change it back |
-| `X` | Marks the photo `unclear`. No box needed |
-| Shift and drag | Draws Ruby's box (blue) |
+| `U` or up arrow | Marks Axel `up` (green), and accepts any dashed boxes |
+| `D`, down arrow or click | Marks him `down` (red), and accepts any dashed boxes. Again to change it back |
+| `X` | Marks the photo `unclear`, and accepts any dashed boxes. No box needed. Again to change it back |
+| Drag | Draws or redraws Axel's box. Marks him `up` if there's no posture yet |
+| Shift and drag | Draws or redraws Ruby's box (blue) |
+| Shift and click | Removes Ruby's box |
 | `C` | Copies everything from the photo shown before it: up, down or unclear, and the boxes. Refuses if that photo was taken more than 30 minutes earlier (set in `settings.toml`) |
 | Hold Space | Shows the photo bigger |
-| Backspace | Clears the photo |
+| Backspace | Clears the photo and brings back the dashed boxes. Again to remove those too |
 | Show nearby | Shows every photo within 10 minutes of that one, for labelling a fall (set in `settings.toml`) |
 
 - Photos left alone stay unlabelled. They are never saved as `up`.
 - Only unlabelled photos are shown, plus the photo before them, so you can see what `C` copies. **Show labelled photos** brings back the rest, to check or change them.
 - A photo marked `up` or `down` without Axel's box is highlighted, and nothing is saved until it is fixed.
-- A model will suggest boxes once it is good enough (see the detector design). It never suggests a posture.
+- A model suggests boxes, shown dashed. It never suggests a posture.
 
 ## Rabbit detector design (approved)
 
@@ -309,13 +312,15 @@ train/
 | 28 Dec 23:00 to 29 Dec 00:30 | Night, with one down spell |
 | 29 Dec 06:00 to 08:00 | Early morning, with another down spell |
 
-**Good enough to suggest boxes:** about 9 in 10 test photos need no box changes, and names are almost never swapped. It should also be checked on photos from another day.
+**First model (29 Dec):** 47 of 105 test photos needed no box changes, and names were never swapped. The test was strict and many other boxes were still good, so Sam chose to start using its suggestions. The aim is still about 9 in 10.
 
-**Suggesting boxes on the labelling page (agreed in principle, not built):**
+**Next test:** use hours from a new day. 31 of the current test photos now have the model's own boxes, so they'd score too well.
 
-- Suggestions are stored separately from labels. A photo stays unlabelled until Sam confirms it, so the model never learns from its own guesses.
-- It only suggests boxes. Sam still chooses every posture.
-- To decide: how to set the posture when the boxes are already drawn.
+**Suggesting boxes on the labelling page:**
+
+- Suggestions are worked out when the page shows a photo, and are never saved. A photo stays unlabelled until Sam confirms it, so the model never learns from its own unchecked guesses.
+- It only suggests boxes. Sam still chooses every posture, which also accepts the boxes.
+- `suggestion_model` in `settings.toml` chooses the model. Without one, the page works as before.
 
 ## Live view design (approved, built later with the viewing website)
 

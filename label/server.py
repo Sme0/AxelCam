@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from PIL import Image
 
 from dataset.dataset import Box, Dataset, Label
+from detector.base import RabbitDetector
 from label.photo_list import around, spaced_out
 
 PAGE = Path(__file__).with_name("page.html")
@@ -24,6 +25,7 @@ def make_server(
     nearby_minutes: float,
     copy_within_minutes: float,
     port: int,
+    detector: RabbitDetector | None = None,  # None means no boxes are suggested
 ) -> ThreadingHTTPServer:
     gap = timedelta(minutes=minutes_between_photos)
     nearby = timedelta(minutes=nearby_minutes)
@@ -48,6 +50,10 @@ def make_server(
                         "copy_within_minutes": copy_within_minutes,
                         "photos": photos,
                     })
+                elif url.path.startswith("/suggestion/"):
+                    name = url.path.removeprefix("/suggestion/")
+                    dataset.taken_at(name)  # an error unless it's a real photo name
+                    self._json(200, _suggested_boxes(dataset, detector, name))
                 elif url.path.startswith("/image/"):
                     name = url.path.removeprefix("/image/")
                     dataset.taken_at(name)  # an error unless it's a real photo name
@@ -125,6 +131,15 @@ def _photo_details(dataset: Dataset, name: str) -> dict:
         "axel_box": _box_values(label.axel_box) if label else None,
         "ruby_box": _box_values(label.ruby_box) if label else None,
     }
+
+
+def _suggested_boxes(dataset: Dataset, detector: RabbitDetector | None, name: str) -> dict:
+    """The boxes a model would draw. Only sent to the page, never saved as a label."""
+    boxes = {"axel_box": None, "ruby_box": None}
+    if detector is not None:
+        for rabbit in detector.find_rabbits(dataset.load_image(name)):
+            boxes[f"{rabbit.name}_box"] = _box_values(rabbit.box)
+    return boxes
 
 
 def _box_values(box: Box | None) -> list[int] | None:

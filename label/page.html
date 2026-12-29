@@ -42,6 +42,7 @@
   .picture img { display: block; width: 100%; min-height: 60px; pointer-events: none; }
   .box { position: absolute; border: 2px solid var(--colour); pointer-events: none; }
   .box.ruby { border-color: var(--ruby); }
+  .box.suggested { border-style: dashed; }
   .photo:not([data-posture=up], [data-posture=down], [data-posture=unclear]) .box:not(.ruby) { border-color: #fff; }
   .caption { display: flex; gap: 10px; align-items: center; height: 38px; padding: 0 8px 0 12px; font-size: 14px; }
   .caption span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -75,13 +76,16 @@
   <button id="toggle">Show labelled photos</button>
   <button id="leave" hidden>Return</button>
   <ul id="controls" aria-label="Controls, for the photo under the mouse">
-    <li><kbd>Drag</kbd> Box Axel, <b class="up">up</b></li>
-    <li><kbd>Click</kbd> <b class="down">Down</b>, or undo it</li>
-    <li><kbd>X</kbd> <b class="unclear">Unclear</b>, no box</li>
-    <li><kbd>Shift</kbd><kbd>Drag</kbd> Box <b class="ruby">Ruby</b></li>
+    <li><kbd>U</kbd> or <kbd>↑</kbd> <b class="up">Up</b></li>
+    <li><kbd>D</kbd>, <kbd>↓</kbd> or <kbd>Click</kbd> <b class="down">Down</b>, or undo it</li>
+    <li><kbd>X</kbd> <b class="unclear">Unclear</b>, or undo it</li>
+    <li>These three also accept any dashed boxes</li>
+    <li><kbd>Drag</kbd> Draw or redraw Axel</li>
+    <li><kbd>Shift</kbd><kbd>Drag</kbd> Draw or redraw <b class="ruby">Ruby</b></li>
+    <li><kbd>Shift</kbd><kbd>Click</kbd> Remove <b class="ruby">Ruby</b></li>
     <li><kbd>C</kbd> Copy the photo before</li>
     <li><kbd>Space</kbd> Hold to see bigger</li>
-    <li><kbd>Backspace</kbd> Clear</li>
+    <li><kbd>Backspace</kbd> Clear. Again to remove dashed boxes</li>
     <li><kbd>Enter</kbd> Save and next</li>
   </ul>
   <span id="message" role="status">Loading…</span>
@@ -115,8 +119,52 @@ const labelOf = photo => photo.posture || photo.axel_box || photo.ruby_box
 const isChanged = photo => JSON.stringify(labelOf(photo)) !== photo.saved;
 const problemWith = photo => {
   if (photo.posture === "unclear" || !labelOf(photo)) return null;
+  if (!photo.posture) return "needs U, D or X";
   return photo.axel_box ? null : "needs Axel's box, or X if he can't be seen";
 };
+
+// ---- Suggested boxes ----
+// A model suggests boxes, never a posture. They're kept in photo.suggested, apart from the
+// label, and only become part of it when you choose a posture.
+
+const BOXES = ["axel_box", "ruby_box"];
+
+// The dashed box to show, if this photo has no posture or box of its own yet.
+const suggestedBox = (photo, key) => !photo.posture && !photo[key] ? photo.suggested?.[key] ?? null : null;
+
+async function loadSuggestion(photo) {
+  if (photo.suggested || photo.finding) return;
+  photo.finding = true;
+  try {
+    const reply = await fetch("/suggestion/" + photo.name);
+    if (!reply.ok) throw new Error((await reply.json()).error);
+    photo.suggested = await reply.json();
+  } catch (error) {
+    photo.suggested = {};  // you can still draw the boxes yourself
+    say("Couldn't suggest boxes: " + error.message, true);
+  }
+  photo.finding = false;
+  if (photo.card) showLabel(photo);
+}
+
+function setPosture(photo, posture) {
+  // Once there's a posture, the boxes are yours, so one you removed isn't added back.
+  if (!photo.posture) for (const key of BOXES) photo[key] = suggestedBox(photo, key) ?? photo[key];
+  photo.posture = posture;
+}
+
+// Choosing down or unclear a second time puts the photo back how it was.
+function togglePosture(photo, posture) {
+  if (photo.posture !== posture) {
+    const before = { posture: photo.posture, axel_box: photo.axel_box, ruby_box: photo.ruby_box };
+    setPosture(photo, posture);
+    photo.undo = before;
+  } else if (photo.undo) {
+    Object.assign(photo, photo.undo, { undo: null });
+  } else {
+    photo.posture = photo.axel_box ? "up" : null;
+  }
+}
 
 // ---- Loading and moving between batches ----
 
@@ -219,6 +267,10 @@ function showBatch() {
   el("photos").style.setProperty("--rows", Math.ceil(shown / columns));
   el("photos").replaceChildren(...batch().map(makeCard));
   photoBefore()?.card.classList.add("before");
+  // Get the next batch's suggestions early too, so they're ready when you reach it.
+  for (const photo of [...batch(), ...photos.slice(start + batchSize, start + 2 * batchSize)]) {
+    if (!labelOf(photo)) loadSuggestion(photo);
+  }
   el("back").disabled = start === 0;
   el("leave").hidden = !mainList;
   el("toggle").hidden = !!mainList;
@@ -263,7 +315,8 @@ function makeCard(photo) {
 
 function showLabel(photo) {
   photo.card.dataset.posture = photo.posture ?? "";
-  photo.card.querySelector("b").textContent = photo.posture?.toUpperCase() ?? "Not labelled";
+  photo.card.querySelector("b").textContent = photo.posture?.toUpperCase()
+    ?? (photo.finding ? "Finding rabbits…" : BOXES.some(key => suggestedBox(photo, key)) ? "Suggested" : "Not labelled");
   if (!problemWith(photo)) photo.card.classList.remove("problem");
   drawBoxes(photo.card.querySelector(".picture"), photo);
 }
@@ -273,10 +326,11 @@ function drawBoxes(picture, photo) {
   const image = picture.querySelector("img");
   if (!image.naturalWidth) return;
   for (const [key, className] of [["axel_box", "box"], ["ruby_box", "box ruby"]]) {
-    if (!photo[key]) continue;
-    const [left, top, width, height] = photo[key];
+    const suggested = suggestedBox(photo, key);
+    if (!photo[key] && !suggested) continue;
+    const [left, top, width, height] = photo[key] ?? suggested;
     const box = document.createElement("div");
-    box.className = className;
+    box.className = className + (suggested ? " suggested" : "");
     box.style.left = 100 * left / image.naturalWidth + "%";
     box.style.top = 100 * top / image.naturalHeight + "%";
     box.style.width = 100 * width / image.naturalWidth + "%";
@@ -311,14 +365,34 @@ function startDrag(event, photo, picture) {
   const finish = () => { picture.onpointermove = picture.onpointerup = picture.onpointercancel = null; };
   picture.onpointerup = () => {
     finish();
-    if (!dragged && !event.shiftKey) {
-      photo.posture = photo.posture === "down" ? (photo.axel_box ? "up" : null) : "down";
-    } else if (photo.axel_box && key === "axel_box") {
-      photo.posture ??= "up";
+    if (dragged) {
+      photo.undo = null;  // so undoing can't lose the new box
+      if (photo.axel_box && key === "axel_box" && !photo.posture) setPosture(photo, "up");
+    } else if (event.shiftKey) {
+      photo.undo = photo.ruby_box = null;
+      if (photo.suggested) photo.suggested.ruby_box = null;
+    } else if (!stillFinding(photo)) {
+      togglePosture(photo, "down");
     }
     showLabel(photo);
   };
   picture.onpointercancel = () => { finish(); photo[key] = before; showLabel(photo); };
+}
+
+// Choosing a posture before the suggestions arrive would leave the boxes out.
+function stillFinding(photo) {
+  if (photo.finding) say("Still finding the rabbits in that photo. Try again in a moment.", true);
+  return photo.finding;
+}
+
+function clearPhoto(photo) {
+  if (labelOf(photo)) {
+    photo.posture = photo.axel_box = photo.ruby_box = null;
+    loadSuggestion(photo);  // photos labelled earlier don't have one yet
+  } else if (!photo.finding) {
+    photo.suggested = {};
+  }
+  photo.undo = null;
 }
 
 function copyLabel(photo) {
@@ -336,7 +410,7 @@ function copyLabel(photo) {
     say(`Not copied: the photo before was taken more than ${copyWithinMinutes} minutes earlier`, true);
     return;
   }
-  Object.assign(photo, labelOf(previous));
+  Object.assign(photo, labelOf(previous), { undo: null });
 }
 
 function showZoom(photo) {
@@ -359,13 +433,15 @@ document.addEventListener("keydown", event => {
     return;
   }
   if (!hovered || busy || event.repeat) return;
-  const key = event.key.toLowerCase();
-  if (key === "x") {
-    hovered.posture = hovered.posture !== "unclear" ? "unclear" : hovered.axel_box ? "up" : null;
+  const key = { ArrowUp: "u", ArrowDown: "d" }[event.key] ?? event.key.toLowerCase();
+  if (key === "u" || key === "d" || key === "x") {
+    if (stillFinding(hovered)) return;
+    if (key === "u") { setPosture(hovered, "up"); hovered.undo = null; }
+    else togglePosture(hovered, key === "d" ? "down" : "unclear");
   } else if (key === "c") {
     copyLabel(hovered);
   } else if (key === "backspace" || key === "delete") {
-    hovered.posture = hovered.axel_box = hovered.ruby_box = null;
+    clearPhoto(hovered);
   } else return;
   event.preventDefault();
   showLabel(hovered);
