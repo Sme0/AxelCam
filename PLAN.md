@@ -121,7 +121,9 @@ Separate falls matter more than the image count: 300 frames of one fall teach th
 
 ## Phase 3: Train and test
 
-- [ ] Train the detector and posture classifier on the Mac.
+- [x] Build training and testing for the rabbit detector.
+- [ ] Train a detector good enough to suggest boxes on the labelling page.
+- [ ] Train the posture classifier on the Mac, once there are more `down` photos.
 - [ ] Hold back whole falls and whole days for testing. Randomly splitting frames would put near-identical images in both sets and make the results look better than they are.
 - [ ] Review every mistake by eye, then collect more of whatever it gets wrong.
 - [ ] Export to a Pi-friendly format (ONNX first) and measure real speed and temperature.
@@ -164,6 +166,7 @@ AxelCam/
   dataset/       saving and loading training images and labels
   collect/       takes a photo every 2 minutes   runs on the Pi
   label/         the labelling page              runs on the Pi, opened on the Mac
+  detector/      finds the rabbits in a photo    used on the Mac and the Pi
   train/         train and test, rerunnable      runs on the Mac
   monitor/       works out if he's up or down    runs on the Pi
   website/       the viewing website, later      runs on the Pi, opened on a phone
@@ -171,7 +174,7 @@ AxelCam/
   models/        trained models                  not in git
 ```
 
-- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera` and `dataset`, and never depend on each other.
+- `collect`, `label`, `train` and `monitor` are the parts you run. They use `camera`, `dataset` and `detector`, and never depend on each other.
 - **There are two separate pages.** The labelling page is for marking photos and comes next. The viewing website is for checking on Axel, and is built once the model is trained.
 - **Adding images later:** add images, label them, then rerun training and testing.
 
@@ -278,7 +281,41 @@ Runs on the Pi with `python3 -m label.run`, even while photos are being collecte
 - Photos left alone stay unlabelled. They are never saved as `up`.
 - Only unlabelled photos are shown, plus the photo before them, so you can see what `C` copies. **Show labelled photos** brings back the rest, to check or change them.
 - A photo marked `up` or `down` without Axel's box is highlighted, and nothing is saved until it is fixed.
-- Whether a model should help draw boxes is for Sam to decide later.
+- A model will suggest boxes once it is good enough (see the detector design). It never suggests a posture.
+
+## Rabbit detector design (approved)
+
+```
+detector/
+  base.py            RabbitDetector (abstract class) and FoundRabbit
+  yolo_detector.py   YoloDetector: finds the rabbits with a trained YOLO model
+train/
+  split.py           chooses the training and test photos
+  yolo_trainer.py    YoloTrainer: trains YOLO and saves the model
+  scores.py          compares the model's boxes with Sam's
+  run.py             trains, tests and saves the results
+```
+
+- **Model:** YOLO26n, already trained on everyday photos, then trained on ours to find `axel` and `ruby`.
+- `find_rabbits(image)` returns at most one Axel and one Ruby, each with a name, `Box` and confidence. The rest of the code uses only this, so the model can be swapped.
+- Only `yolo_detector.py` and `yolo_trainer.py` know about YOLO. The Pi needs only `onnxruntime`, not the big training libraries.
+- YOLO's usage statistics are turned off, and training happens on the Mac.
+- Each run saves the model, its results and a picture of every mistake in a new folder in `models/`.
+
+**Test photos:** whole periods are held back, set in `settings.toml`. Photos within 10 minutes of one aren't used at all, because they look almost the same.
+
+| Held back (UTC) | Why |
+|---|---|
+| 28 Dec 23:00 to 29 Dec 00:30 | Night, with one down spell |
+| 29 Dec 06:00 to 08:00 | Early morning, with another down spell |
+
+**Good enough to suggest boxes:** about 9 in 10 test photos need no box changes, and names are almost never swapped. It should also be checked on photos from another day.
+
+**Suggesting boxes on the labelling page (agreed in principle, not built):**
+
+- Suggestions are stored separately from labels. A photo stays unlabelled until Sam confirms it, so the model never learns from its own guesses.
+- It only suggests boxes. Sam still chooses every posture.
+- To decide: how to set the posture when the boxes are already drawn.
 
 ## Live view design (approved, built later with the viewing website)
 

@@ -1,0 +1,4 @@
+# Only for training on the Mac. These are big, and the Pi doesn't need them.
+-r requirements.txt
+ultralytics
+onnx

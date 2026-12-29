@@ -13,3 +13,15 @@ minutes_between_photos = 1
 nearby_minutes = 10         # Show nearby shows photos up to this long before and after
 copy_within_minutes = 30    # C only copies if the photo before was taken at most this long earlier
 port = 8001                 # the number at the end of the page's address
+
+[detector]
+min_confidence = 0.5        # ignore rabbits the model is less sure about than this, from 0 to 1
+
+[train]
+epochs = 60                 # how many times it goes through all the training photos
+gap_minutes = 10            # leave out photos this close to a test period, as they look the same
+# Photos taken in these times are only used for testing, never training. Times are UTC.
+test_periods = [
+    { start = 2026-12-28T23:00:00Z, end = 2026-12-29T00:30:00Z },
+    { start = 2026-12-29T06:00:00Z, end = 2026-12-29T08:00:00Z },
+]

@@ -13,7 +13,7 @@ Axel is a small, dark grey rabbit. Ruby, who is larger and white, comes and goes
 
 Everything stays on the Pi and the Mac. Photos never go to a cloud service, and aren't in git.
 
-**So far:** collecting and labelling work. Training, monitoring, the viewing website and alerts aren't built yet. See [PLAN.md](PLAN.md) for the full plan and design decisions.
+**So far:** collecting, labelling and training a model to find the rabbits work. Working out his posture, monitoring, the viewing website and alerts aren't built yet. See [PLAN.md](PLAN.md) for the full plan and design decisions.
 
 ## Commands
 
@@ -54,6 +54,14 @@ Then open <http://pi5.local:8001> on the Mac, on the home Wi-Fi. The controls ar
 
 It never deletes anything, so a label you clear on the Pi stays on the Mac. If it's interrupted, run it again. Only label on the Pi, because the copy goes one way. The command assumes the project is in `~/AxelCam` on the Pi.
 
+### Train the rabbit detector
+
+| Command | Where | What it does |
+|---|---|---|
+| `.venv/bin/python -m train.run` | Mac | Trains on the labelled photos, tests the model, and prints the results |
+
+Copy the latest photos and labels to the Mac first. Each run makes a new folder in `models/`, with the model, `results.txt` and a picture of every mistake (your boxes in green, the model's in red).
+
 ### Check on the Pi
 
 | Command | Where | What it does |
@@ -68,7 +76,7 @@ It never deletes anything, so a label you clear on the Pi stays on the Mac. If i
 |---|---|---|
 | `sudo apt install python3-picamera2` | Pi | Installs the camera library, if it isn't there already |
 | `python3 -m venv .venv` | Mac | Creates a Python environment for the project |
-| `.venv/bin/pip install -r requirements.txt` | Mac | Installs the libraries into it |
+| `.venv/bin/pip install -r requirements-train.txt` | Mac | Installs the libraries into it, including the big ones for training |
 
 Needs Python 3.11 or newer.
 
@@ -86,6 +94,10 @@ Change these in `settings.toml`, then restart the program.
 | `nearby_minutes` | **Show nearby** shows photos up to this long before and after the one you pick |
 | `copy_within_minutes` | `C` only copies if the photo before was taken at most this long earlier |
 | `port` | The number at the end of the labelling page's address |
+| `min_confidence` | Ignores rabbits the model is less sure about than this, from 0 to 1 |
+| `epochs` | How many times training goes through all the photos |
+| `gap_minutes` | Leaves out photos this close to a test period, because they look the same |
+| `test_periods` | Photos taken in these times (UTC) are only used for testing |
 
 ## Folders
 
@@ -95,4 +107,7 @@ Change these in `settings.toml`, then restart the program.
 | `collect/` | Saving photos on a timer |
 | `dataset/` | Saving and loading photos and labels |
 | `label/` | The labelling page |
+| `detector/` | Finding the rabbits in a photo |
+| `train/` | Training and testing the model |
+| `models/` | The trained models (not in git) |
 | `training_data/` | The photos and labels (not in git) |
