@@ -4,6 +4,11 @@ It only needs onnxruntime, which is small enough for the Pi. The much bigger
 training libraries are only used in train/yolo_trainer.py, on the Mac.
 """
 
+import os
+import re
+import sys
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
@@ -19,12 +24,20 @@ RABBIT_NAMES = ("axel", "ruby")
 
 PADDING_GREY = 114  # the shade YOLO uses to fill empty space when training
 
+# The Pi's onnxruntime registers its own parts twice, and prints this for each one.
+# \1 means the second place must be the same as the first, so it's only a harmless repeat.
+REPEAT_MESSAGE = re.compile(
+    rb"Schema error: Trying to register schema with name [^\n]*? from file (\S+ line \d+), "
+    rb"but it is already registered from file \1\s*\n"
+)
+
 
 class YoloDetector(RabbitDetector):
     def __init__(self, model_path: Path | str, min_confidence: float):
-        self._model = onnxruntime.InferenceSession(
-            str(model_path), providers=["CPUExecutionProvider"]
-        )
+        with _hide_repeat_messages():
+            self._model = onnxruntime.InferenceSession(
+                str(model_path), providers=["CPUExecutionProvider"]
+            )
         self._min_confidence = min_confidence
         # The model only accepts one picture size, which is saved inside its file.
         model_input = self._model.get_inputs()[0]
@@ -85,3 +98,24 @@ def _box_inside(corners: np.ndarray, image: np.ndarray) -> Box | None:
     if right <= left or bottom <= top:
         return None
     return Box(left, top, right - left, bottom - top)
+
+
+@contextmanager
+def _hide_repeat_messages():
+    """Hide onnxruntime's harmless repeat messages, but still show anything else.
+
+    They don't come from Python, so the only way to catch them is to send the terminal's
+    error output (number 2) to a temporary file, then print what's left afterwards.
+    """
+    sys.stderr.flush()
+    terminal = os.dup(2)
+    with tempfile.TemporaryFile() as messages:
+        os.dup2(messages.fileno(), 2)
+        try:
+            yield
+        finally:  # even if loading the model fails
+            sys.stderr.flush()
+            os.dup2(terminal, 2)
+            os.close(terminal)
+            messages.seek(0)
+            os.write(2, REPEAT_MESSAGE.sub(b"", messages.read()))
