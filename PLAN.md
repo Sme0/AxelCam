@@ -314,6 +314,12 @@ train/
 
 **First model (29 Dec):** 47 of 105 test photos needed no box changes, and names were never swapped. The test was strict and many other boxes were still good, so Sam chose to start using its suggestions. The aim is still about 9 in 10.
 
+**How it's scored:** Axel and Ruby separately, with Axel first.
+
+- **Axel** is right if at least half overlaps with Sam's box, or if neither has one. How often the boxes are nearly the same (70% overlap) is shown too.
+- **Ruby** is right if at least half of the model's box is on her, so boxing only part of her is fine. Finding her when Sam left her out as barely visible isn't a mistake.
+- Swapped names count as a mistake, and are also shown on their own.
+
 **Next test:** use hours from a new day. 31 of the current test photos now have the model's own boxes, so they'd score too well.
 
 **Suggesting boxes on the labelling page:**
